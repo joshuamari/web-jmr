@@ -1,0 +1,24 @@
+---
+description: Update the Web JMR development changelog only for meaningful feature changes
+alwaysApply: true
+---
+
+# Development change log
+
+`docs/DEVELOPMENT_CHANGELOG.md` is the only internal development changelog. Do not add module change logs, a user-facing What's New page, or a link to this file in the app.
+
+Do not create a changelog entry for every user prompt. A developer request is not automatically a changelog record.
+
+Do not automatically update the changelog for trivial UI changes: colors, fonts, padding, margins, minor table alignment, text labels, helper text, icons, routine cleanup, or intermediate implementation attempts.
+
+Consolidate related changes under the same feature during active development. Update that feature's existing entry. Create a separate historical entry only when a released feature receives a significant functional change, an important bug fix, or a breaking change.
+
+Document significant outcomes, not implementation steps. Keep entries concise and easy to scan. Do not repeat the same functionality under Added, Changed, and Improved. Omit empty sections.
+
+Include requester information and **Last updated** only when known. Never invent requester names or dates. Omit unnecessary metadata: no change IDs, approval fields, implementation status, implementer, commit hashes, exhaustive file lists, or test transcripts. Add an application version only when documenting an actual release.
+
+Preserve significant released-feature history. Do not erase an entry for a released feature when later work changes it.
+
+Record important technical assumptions and pending integrations. Note a directory or entry-point file only when another developer needs it. Avoid repeating information already documented in an existing entry or obvious from the source.
+
+Document new modules, major features, significant functional or workflow changes, important bug fixes, business calculation changes, API or schema changes, security changes, breaking changes, major integrations, removal of established functionality, and important limitations or dependencies.

@@ -1,0 +1,42 @@
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  background: #fff;
+  border-bottom: 1px solid #e1e4e8;
+}
+
+.brand {
+  color: #26333d;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.link,
+.active {
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: #56585a;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.link:hover {
+  background: #f6f7f8;
+  color: #26333d;
+}
+
+.active {
+  background: #e8f1fa;
+  color: #3980c7;
+}

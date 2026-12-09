@@ -1,0 +1,297 @@
+'use client';
+
+import { useEffect, useId, useRef, useState } from 'react';
+import { Download, LoaderCircle } from 'lucide-react';
+import { formatCount } from '../utils/formatHours';
+import {
+  countExportWorksheets,
+  downloadConfiguredWorkbook,
+  exportFileName,
+  type DetailLayout,
+  type WorkbookContext,
+} from '../utils/exportReport';
+import type { BuiltReport } from '../utils/reportCalculations';
+import styles from '../report.module.css';
+
+export function ExportReportModal({
+  report,
+  context,
+  onClose,
+}: {
+  report: BuiltReport;
+  context: WorkbookContext;
+  onClose: () => void;
+}) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  const exportingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const [includeSummary, setIncludeSummary] = useState(true);
+  const [includeDetails, setIncludeDetails] = useState(false);
+  const [layout, setLayout] = useState<DetailLayout>('separate');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(
+    () => new Set(report.groups.map((group) => group.group.id)),
+  );
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const groupIds = report.groups.map((group) => group.group.id);
+  const selectedCount = groupIds.filter((id) => selectedIds.has(id)).length;
+  const allSelected = groupIds.length > 0 && selectedCount === groupIds.length;
+  const noneSelected = selectedCount === 0;
+  const worksheetCount = countExportWorksheets({
+    includeSummary,
+    includeDetails,
+    groupCount: selectedCount,
+    layout,
+  });
+  const canExport = worksheetCount > 0 && !exporting;
+  const fileName = exportFileName(context.monthLabel);
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = !allSelected && !noneSelected;
+    }
+  }, [allSelected, noneSelected]);
+
+  useEffect(() => {
+    exportingRef.current = exporting;
+  }, [exporting]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (exportingRef.current) return;
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = [...dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      )];
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || active === dialog)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus();
+    };
+  }, []);
+
+  function toggleGroup(groupId: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+      return next;
+    });
+    setError(null);
+  }
+
+  function selectAll() {
+    setSelectedIds(allSelected ? new Set() : new Set(groupIds));
+    setError(null);
+  }
+
+  function confirmExport() {
+    if (!canExport) return;
+    setExporting(true);
+    setError(null);
+    window.setTimeout(() => {
+      try {
+        downloadConfiguredWorkbook(report, context, {
+          includeSummary,
+          includeDetails,
+          groupIds: groupIds.filter((id) => selectedIds.has(id)),
+          layout,
+        });
+        onClose();
+      } catch {
+        setExporting(false);
+        setError('The Excel file could not be created in the browser.');
+      }
+    }, 40);
+  }
+
+  const filterParts = [
+    context.monthLabel,
+    context.groupLabel,
+    context.classificationLabel === 'All classifications' ? 'All Classifications' : context.classificationLabel,
+  ];
+  if (context.projectQuery.trim()) filterParts.push(context.projectQuery.trim());
+
+  return (
+    <div
+      className={`${styles.exportOverlay} ${styles.noPrint}`}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !exporting) onClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className={styles.exportDialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        tabIndex={-1}
+      >
+        <header className={styles.exportHeader}>
+          <h2 id={titleId}>Export Report</h2>
+          <p id={descriptionId}>Select the information to include in your Excel file.</p>
+        </header>
+        <div className={styles.exportBody}>
+          <p className={styles.exportFilters}>{filterParts.join(' · ')}</p>
+
+          <fieldset className={styles.exportSection}>
+            <legend>Report content</legend>
+            <div className={styles.exportChoices}>
+              <label className={includeSummary ? styles.exportChoiceOn : styles.exportChoice}>
+                <input
+                  type="checkbox"
+                  checked={includeSummary}
+                  onChange={() => {
+                    setIncludeSummary((current) => !current);
+                    setError(null);
+                  }}
+                />
+                <span>
+                  <span className={styles.exportChoiceTitle}>Group Man-hour Summary</span>
+                  <span className={styles.exportChoiceText}>Classification totals and overtime per group.</span>
+                </span>
+              </label>
+              <label className={includeDetails ? styles.exportChoiceOn : styles.exportChoice}>
+                <input
+                  type="checkbox"
+                  checked={includeDetails}
+                  onChange={() => {
+                    setIncludeDetails((current) => !current);
+                    setError(null);
+                  }}
+                />
+                <span>
+                  <span className={styles.exportChoiceTitle}>Group Detail Tables</span>
+                  <span className={styles.exportChoiceText}>Individual project man-hours and employee contributions for selected groups.</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset className={styles.exportSection}>
+            <legend>Select Groups</legend>
+            <div className={styles.exportGroupTools}>
+              <label className={styles.exportCheck}>
+                <input
+                  ref={selectAllRef}
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={selectAll}
+                />
+                Select all
+              </label>
+              <button type="button" className={styles.linkButton} onClick={() => { setSelectedIds(new Set()); setError(null); }}>
+                Clear
+              </button>
+              <span className={styles.exportCount}>{formatCount(selectedCount)} of {formatCount(groupIds.length)} selected</span>
+            </div>
+            <div className={styles.exportGroupList}>
+              {report.groups.map((group) => (
+                <label key={group.group.id} className={styles.exportGroupItem}>
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(group.group.id)}
+                    onChange={() => toggleGroup(group.group.id)}
+                  />
+                  <span>{group.group.name}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {includeDetails ? (
+            <fieldset className={styles.exportSection}>
+              <legend>Worksheet Layout</legend>
+              <div className={styles.exportChoices}>
+                <label className={layout === 'separate' ? styles.exportChoiceOn : styles.exportChoice}>
+                  <input
+                    type="radio"
+                    name="worksheet-layout"
+                    checked={layout === 'separate'}
+                    onChange={() => setLayout('separate')}
+                  />
+                  <span>
+                    <span className={styles.exportChoiceTitle}>Separate worksheet per group</span>
+                    <span className={styles.exportChoiceText}>Each selected group will have its own worksheet.</span>
+                  </span>
+                </label>
+                <label className={layout === 'combined' ? styles.exportChoiceOn : styles.exportChoice}>
+                  <input
+                    type="radio"
+                    name="worksheet-layout"
+                    checked={layout === 'combined'}
+                    onChange={() => setLayout('combined')}
+                  />
+                  <span>
+                    <span className={styles.exportChoiceTitle}>Combine groups into one worksheet</span>
+                    <span className={styles.exportChoiceText}>All selected group detail tables will be included in one worksheet.</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+          ) : null}
+
+          <div className={styles.exportPreview}>
+            <p className={styles.exportFileName}>{fileName}</p>
+            <p className={styles.exportFileMeta}>
+              {formatCount(selectedCount)} {selectedCount === 1 ? 'group' : 'groups'}
+              {' · '}
+              {formatCount(worksheetCount)} {worksheetCount === 1 ? 'worksheet' : 'worksheets'}
+            </p>
+          </div>
+          {error ? <p className={styles.inlineError} role="alert">{error}</p> : null}
+        </div>
+        <footer className={styles.exportFooter}>
+          <button type="button" className={styles.outline} onClick={onClose} disabled={exporting}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={styles.primary}
+            onClick={confirmExport}
+            disabled={!canExport}
+            title={canExport ? 'Create the Excel file' : 'Select report content and at least one group'}
+          >
+            {exporting
+              ? <LoaderCircle size={15} strokeWidth={1.75} className={styles.spinner} aria-hidden="true" />
+              : <Download size={15} strokeWidth={1.75} aria-hidden="true" />}
+            {exporting ? 'Exporting...' : 'Export to Excel'}
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}

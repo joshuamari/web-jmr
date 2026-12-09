@@ -6,6 +6,7 @@ use App\Services\Auth\KdtUserResolver;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class ResolveUserFromUserIdCookie
 {
@@ -23,7 +24,13 @@ class ResolveUserFromUserIdCookie
             ], 401);
         }
 
-        $user = $this->resolver->resolveFromUserHash((string) $hash);
+        try {
+            $user = $this->resolver->resolveFromUserHash((string) $hash);
+        } catch (Throwable) {
+            return response()->json([
+                'message' => 'Unable to check your sign-in. The database is not reachable.',
+            ], 503);
+        }
 
         if ($user === null) {
             return response()->json([

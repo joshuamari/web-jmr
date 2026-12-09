@@ -16,7 +16,9 @@ class KdtUserResolver
                 ->table('kdtlogin')
                 ->where('fldUserHash', $userHash)
                 ->first(['fldEmployeeNum', 'fldUserHash']);
-        } catch (Throwable) {
+        } catch (Throwable $error) {
+            $this->failWhenDatabaseIsDown($error);
+
             return null;
         }
 
@@ -32,7 +34,9 @@ class KdtUserResolver
                 ->where('fldEmployeeNum', $employeeNumber)
                 ->where('fldActive', '1')
                 ->first(['fldEmployeeNum', 'fldUser', 'fldGroup', 'fldGroups']);
-        } catch (Throwable) {
+        } catch (Throwable $error) {
+            $this->failWhenDatabaseIsDown($error);
+
             return null;
         }
 
@@ -63,8 +67,23 @@ class KdtUserResolver
                 ->where('fldEmployeeNum', $employeeNumber)
                 ->where('permission_id', self::JMC_IMPORT_PERMISSION_ID)
                 ->exists();
-        } catch (Throwable) {
+        } catch (Throwable $error) {
+            $this->failWhenDatabaseIsDown($error);
+
             return false;
+        }
+    }
+
+    private function failWhenDatabaseIsDown(Throwable $error): void
+    {
+        $message = $error->getMessage();
+        if (
+            str_contains($message, '[2002]')
+            || str_contains($message, '[2003]')
+            || str_contains($message, 'actively refused')
+            || str_contains($message, 'Connection refused')
+        ) {
+            throw $error;
         }
     }
 

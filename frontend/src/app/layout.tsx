@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
+import { AppNav } from '@/components/AppNav';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Web JMC Import',
-  description: 'Import JMC drawing lists into Web JMR',
+  title: 'Web JMR',
+  description: 'Web JMR, including JMC import and reports',
 };
 
 export default function RootLayout({
@@ -13,7 +14,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <AppNav />
+        {children}
+      </body>
     </html>
   );
 }

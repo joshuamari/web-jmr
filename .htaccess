@@ -1,6 +1,6 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /webJmcImport/
+    RewriteBase /newwebjmr/
 
     # Leave real files alone. Everything else goes to the Laravel front controller.
     RewriteCond %{REQUEST_FILENAME} -f [OR]
