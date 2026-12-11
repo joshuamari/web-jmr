@@ -314,20 +314,43 @@
 }
 
 .menuActions {
-  display: flex;
-  gap: 8px;
+  flex: 0 0 auto;
   padding: 4px 10px 6px;
   border-bottom: 1px solid #e6eef5;
 }
 
-.menuActions button {
-  padding: 0;
+.menuSelect,
+.menuClear {
   border: 0;
   background: transparent;
-  color: #1d6aab;
   font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
+  line-height: 1.2;
+}
+
+.menuSelect {
+  color: var(--jmr-accent-strong);
+  font-weight: 500;
+}
+
+.menuSelect:hover {
+  color: var(--jmr-accent);
+  background: transparent;
+}
+
+.menuClear {
+  color: var(--jmr-muted-text);
+  font-weight: 400;
+}
+
+.menuClear:hover {
+  color: var(--jmr-text);
+  background: transparent;
+}
+
+.menuSelect:focus-visible,
+.menuClear:focus-visible {
+  outline: 2px solid var(--jmr-accent);
+  outline-offset: 1px;
 }
 
 .option {
@@ -344,7 +367,8 @@
   background: #f4f8fc;
 }
 
-.option input {
+.option input,
+.option [data-slot="checkbox"] {
   flex: 0 0 auto;
   margin-top: 2px;
 }
@@ -359,14 +383,8 @@
   display: flex;
   flex-direction: column;
   max-height: none;
-  padding: 0;
-  overflow: hidden;
-}
 
-.groupSelectAll {
-  flex: 0 0 auto;
-  border-bottom: 1px solid #e6eef5;
-  font-weight: 600;
+  overflow: hidden;
 }
 
 .groupMenuList {
@@ -1271,7 +1289,11 @@
 .exportChoice input,
 .exportChoiceOn input,
 .exportCheck input,
-.exportGroupItem input {
+.exportGroupItem input,
+.exportChoice [data-slot="checkbox"],
+.exportChoiceOn [data-slot="checkbox"],
+.exportCheck [data-slot="checkbox"],
+.exportGroupItem [data-slot="checkbox"] {
   margin-top: 2px;
   flex: 0 0 auto;
 }

@@ -579,7 +579,8 @@
   margin-top: 2px;
 }
 
-.issueActions .textButton {
+.issueActions .textButton,
+.issueActions .issueAction {
   flex-shrink: 0;
   white-space: nowrap;
 }
@@ -1003,7 +1004,8 @@
   font-weight: 400;
 }
 
-.emptyWithAction .primary {
+.emptyWithAction .primary,
+.emptyWithAction .emptyAction {
   margin-top: 20px;
 }
 
@@ -1187,7 +1189,8 @@
     align-items: flex-start;
   }
 
-  .fileMeta .secondary {
+  .fileMeta .secondary,
+  .fileMeta .fileMetaAction {
     align-self: flex-end;
   }
 
@@ -1278,13 +1281,15 @@
   }
 
   .dialogActions .primary,
-  .dialogActions .secondary {
+  .dialogActions .secondary,
+  .dialogActions .dialogAction {
     flex: 1 1 calc(50% - 12px);
   }
 }
 
 @media (max-width: 560px) {
-  .templateOffer .secondary {
+  .templateOffer .secondary,
+  .templateOffer .templateAction {
     width: 100%;
   }
 }

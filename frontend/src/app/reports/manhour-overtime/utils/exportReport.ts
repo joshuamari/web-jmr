@@ -35,7 +35,7 @@ const INVALID_SHEET_CHARS = /[\\/?*[\]:]/g;
 
 export function exportFileName(monthLabel: string): string {
   const slug = monthLabel.trim().replace(/[^\w]+/g, '_').replace(/^_|_$/g, '') || 'Report';
-  return `Manhour_Overtime_${slug}.xls`;
+  return `Manhour_Category_${slug}.xls`;
 }
 
 export function countExportWorksheets(selection: {
@@ -312,7 +312,7 @@ function classificationNumbers(totals: AggregateRow, report: BuiltReport, style:
 }
 
 function titleRow(): string {
-  return row([textCell('Man-hour & Overtime Report', 'title')]);
+  return row([textCell('Manhour Category Report', 'title')]);
 }
 
 function selectedGroups(report: BuiltReport, groupIds: readonly string[]): GroupReportRow[] {

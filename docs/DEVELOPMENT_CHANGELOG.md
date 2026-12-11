@@ -2,7 +2,29 @@
 
 Internal history of meaningful application changes. While a feature is still in development, update its existing entry.
 
-## Man-hour & Overtime Report
+## Shared frontend UI
+
+**Last updated:** 2026-12-10
+
+**Module:** Frontend
+
+**Purpose:** Give the Next.js app a reusable UI foundation that can be customized in the project without restyling existing screens.
+
+### Added
+
+- shadcn/ui components in `frontend/src/components/ui/`, with Tailwind CSS available to those components.
+- Centralized Web JMR color, type, radius, and focus tokens in `frontend/src/app/globals.css`.
+- Shared button, field, checkbox, label, and tooltip usage on the JMC and man-hour report screens where the existing behavior could stay the same.
+
+### Developer Notes
+
+- Tailwind Preflight is not loaded. Existing CSS Modules remain the layout and print styles for the report tables, month picker, JMC upload area, and loading screen. The base layer sets border width to 0 and border style to solid so Tailwind border utilities stay visible without the browser’s default medium border.
+- `--accent` and `--muted` are shadcn surface tokens. The brand blue and secondary text are `--jmr-accent` and `--jmr-muted-text`.
+- Button sizes: `default` matches the report toolbar (32px), `form` matches JMC actions (38px).
+- Do not overwrite customized files in `frontend/src/components/ui/` when adding components.
+- The Laravel app's Tailwind setup is separate and is not used by this frontend.
+
+## Manhour Category Report
 
 **Last updated:** 2026-12-09
 

@@ -1,0 +1,26 @@
+---
+description: Use the shared shadcn/ui components and Web JMR theme for frontend UI
+globs: frontend/**/*.{ts,tsx,css}
+alwaysApply: false
+---
+
+# Frontend UI
+
+Shared controls live in `frontend/src/components/ui/`. Theme tokens live in `frontend/src/app/globals.css`.
+
+- Prefer an existing component in `src/components/ui/` for a button, field, label, checkbox, select, popover, menu, dialog, card, accordion, tooltip, separator, skeleton, or toast.
+- Change the shared component, or a theme token, when a visual change should apply across the app. Use a variant or size for a supported difference.
+- Keep JMC and report behavior in feature components. Generic UI components do not call APIs, calculate reports, or store import state.
+- Use Tailwind for shared components and small composition classes. Keep CSS Modules for report tables, print layout, and other specialized layout.
+- Use the `--jmr-*` palette and the semantic tokens (`--primary`, `--border`, `--muted`, and the rest) instead of repeating hex values in new UI.
+- Keep local edits when adding or updating a shadcn component. Do not run an overwrite that discards customized source.
+- Do not add another component library unless the existing components cannot meet the need.
+- Tailwind Preflight is intentionally not loaded, so existing pages keep their current element defaults.
+
+```tsx
+// Prefer the shared button and an existing size.
+<Button type="button" variant="outline" size="form">Save</Button>
+
+// A one-off control style belongs in the feature CSS Module.
+<button type="button" className={styles.monthButton}>April 2026</button>
+```

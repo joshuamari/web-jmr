@@ -2,6 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Download, LoaderCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatCount } from '../utils/formatHours';
 import {
   countExportWorksheets,
@@ -25,7 +28,6 @@ export function ExportReportModal({
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
-  const selectAllRef = useRef<HTMLInputElement>(null);
   const exportingRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -52,12 +54,6 @@ export function ExportReportModal({
   const fileName = exportFileName(context.monthLabel);
 
   useEffect(() => {
-    if (selectAllRef.current) {
-      selectAllRef.current.indeterminate = !allSelected && !noneSelected;
-    }
-  }, [allSelected, noneSelected]);
-
-  useEffect(() => {
     exportingRef.current = exporting;
   }, [exporting]);
 
@@ -75,7 +71,7 @@ export function ExportReportModal({
       }
       if (event.key !== 'Tab') return;
       const focusable = [...dialog.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+        'button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), [href], [tabindex]:not([tabindex="-1"])',
       )];
       if (focusable.length === 0) {
         event.preventDefault();
@@ -171,10 +167,9 @@ export function ExportReportModal({
             <legend>Report content</legend>
             <div className={styles.exportChoices}>
               <label className={includeSummary ? styles.exportChoiceOn : styles.exportChoice}>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={includeSummary}
-                  onChange={() => {
+                  onCheckedChange={() => {
                     setIncludeSummary((current) => !current);
                     setError(null);
                   }}
@@ -185,10 +180,9 @@ export function ExportReportModal({
                 </span>
               </label>
               <label className={includeDetails ? styles.exportChoiceOn : styles.exportChoice}>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={includeDetails}
-                  onChange={() => {
+                  onCheckedChange={() => {
                     setIncludeDetails((current) => !current);
                     setError(null);
                   }}
@@ -205,26 +199,24 @@ export function ExportReportModal({
             <legend>Select Groups</legend>
             <div className={styles.exportGroupTools}>
               <label className={styles.exportCheck}>
-                <input
-                  ref={selectAllRef}
-                  type="checkbox"
+                <Checkbox
                   checked={allSelected}
-                  onChange={selectAll}
+                  indeterminate={!allSelected && !noneSelected}
+                  onCheckedChange={selectAll}
                 />
                 Select all
               </label>
-              <button type="button" className={styles.linkButton} onClick={() => { setSelectedIds(new Set()); setError(null); }}>
+              <Button type="button" variant="link" size="inline" className="hover:text-[#3980c7]" onClick={() => { setSelectedIds(new Set()); setError(null); }}>
                 Clear
-              </button>
+              </Button>
               <span className={styles.exportCount}>{formatCount(selectedCount)} of {formatCount(groupIds.length)} selected</span>
             </div>
             <div className={styles.exportGroupList}>
               {report.groups.map((group) => (
                 <label key={group.group.id} className={styles.exportGroupItem}>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={selectedIds.has(group.group.id)}
-                    onChange={() => toggleGroup(group.group.id)}
+                    onCheckedChange={() => toggleGroup(group.group.id)}
                   />
                   <span>{group.group.name}</span>
                 </label>
@@ -275,21 +267,24 @@ export function ExportReportModal({
           {error ? <p className={styles.inlineError} role="alert">{error}</p> : null}
         </div>
         <footer className={styles.exportFooter}>
-          <button type="button" className={styles.outline} onClick={onClose} disabled={exporting}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={exporting}>
             Cancel
-          </button>
-          <button
-            type="button"
-            className={styles.primary}
-            onClick={confirmExport}
-            disabled={!canExport}
-            title={canExport ? 'Create the Excel file' : 'Select report content and at least one group'}
-          >
-            {exporting
-              ? <LoaderCircle size={15} strokeWidth={1.75} className={styles.spinner} aria-hidden="true" />
-              : <Download size={15} strokeWidth={1.75} aria-hidden="true" />}
-            {exporting ? 'Exporting...' : 'Export to Excel'}
-          </button>
+          </Button>
+          <Tooltip>
+            <TooltipTrigger render={<span className="inline-flex" />}>
+              <Button
+                type="button"
+                onClick={confirmExport}
+                disabled={!canExport}
+              >
+                {exporting
+                  ? <LoaderCircle size={15} strokeWidth={1.75} className={styles.spinner} aria-hidden="true" />
+                  : <Download size={15} strokeWidth={1.75} aria-hidden="true" />}
+                {exporting ? 'Exporting...' : 'Export to Excel'}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{canExport ? 'Create the Excel file' : 'Select report content and at least one group'}</TooltipContent>
+          </Tooltip>
         </footer>
       </div>
     </div>

@@ -25,6 +25,9 @@ import {
   type PreviewRow,
   type PreviewSummary,
 } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import styles from './page.module.css';
 
@@ -639,9 +642,9 @@ export default function JmcImportPage() {
           />
           <h1 className={styles.pageTitle}>JMC Import</h1>
         </div>
-        <button type="button" className={styles.outline} onClick={() => { window.location.href = getJmcUrl(); }}>
+        <Button type="button" variant="outline" size="form" onClick={() => { window.location.href = getJmcUrl(); }}>
           Go to JMC
-        </button>
+        </Button>
       </div>
       <p className={styles.lead}>Add new Job Manhour Category (JMC) records to Web JMR.</p>
 
@@ -677,7 +680,7 @@ export default function JmcImportPage() {
           {step === 'upload' ? (
             <section className={`${styles.panel} ${styles.uploadPanel}`} id="file-upload" aria-busy={busy}>
               <div className={styles.groupBlock}>
-                <label className={styles.fieldLabel} htmlFor="groupSelect">Group</label>
+                <Label variant="field" className={styles.fieldLabel} htmlFor="groupSelect">Group</Label>
                 <select id="groupSelect" className={styles.field} value={group} onChange={(event) => onGroupChange(event.target.value)} disabled={busy || user.groups.length === 0}>
                   {user.groups.map((item) => (
                     <option key={item} value={item}>{item}</option>
@@ -720,9 +723,9 @@ export default function JmcImportPage() {
                     <NoticeLine notice={notice} />
                     {notice.tone === 'error' && file && !busy ? (
                       <div className={styles.formActions}>
-                        <button type="button" className={styles.secondary} onClick={() => { void startCheck(file, group); }}>
+                        <Button type="button" variant="secondary" size="form" onClick={() => { void startCheck(file, group); }}>
                           Try Again
-                        </button>
+                        </Button>
                       </div>
                     ) : null}
                   </div>
@@ -734,10 +737,10 @@ export default function JmcImportPage() {
                   <h2 className={styles.sectionTitle}>Don&apos;t have an Excel file?</h2>
                   <p className={styles.uploadNote}>Download our template and fill in your new JMC entries.</p>
                 </div>
-                <button type="button" className={styles.secondary} onClick={onDownloadTemplate} disabled={busy}>
+                <Button type="button" variant="secondary" size="form" className={styles.templateAction} onClick={onDownloadTemplate} disabled={busy}>
                   <Download size={16} strokeWidth={1.75} aria-hidden="true" />
                   Download Excel Template
-                </button>
+                </Button>
               </div>
               {templateNotice ? (
                 <p className={templateNotice.includes('could not') ? styles.statusError : styles.statusLine} role={templateNotice.includes('could not') ? 'alert' : 'status'}>
@@ -823,7 +826,7 @@ export default function JmcImportPage() {
                       <span className={styles.rowCount}>· {summary.dataRows} {summary.dataRows === 1 ? 'row' : 'rows'} in file</span>
                     </p>
                   </div>
-                  <button type="button" className={styles.secondary} onClick={replaceFile} disabled={busy}>Replace File</button>
+                  <Button type="button" variant="secondary" size="form" className={styles.fileMetaAction} onClick={replaceFile} disabled={busy}>Replace File</Button>
                 </div>
                 {notice?.tone === 'error' ? <NoticeLine notice={notice} /> : null}
               </section>
@@ -880,10 +883,10 @@ export default function JmcImportPage() {
                           <Info size={16} strokeWidth={1.75} aria-hidden="true" />
                           <span>Correct the highlighted values in your Excel file, then upload it again.</span>
                         </p>
-                        <button type="button" className={styles.textButton} onClick={onDownloadErrors} disabled={busy}>
+                        <Button type="button" variant="link" size="inline" className={`${styles.issueAction} text-base font-medium`} onClick={onDownloadErrors} disabled={busy}>
                           <Download size={16} strokeWidth={1.75} aria-hidden="true" />
                           Download Error Report
-                        </button>
+                        </Button>
                       </div>
                       {downloadNotice ? (
                         <p className={downloadNotice.includes('could not') ? styles.statusError : styles.statusLine} role={downloadNotice.includes('could not') ? 'alert' : 'status'}>
@@ -925,8 +928,9 @@ export default function JmcImportPage() {
                   </div>
                   <div className={styles.searchWrap}>
                     <span className={styles.searchIcon} aria-hidden="true"><Search size={16} strokeWidth={1.75} /></span>
-                    <input
-                      className={styles.search}
+                    <Input
+                      size="preview"
+                      className="pl-8"
                       type="search"
                       aria-label="Search project, item of works, or job request"
                       placeholder="Search project, item of works, or job request..."
@@ -979,13 +983,13 @@ export default function JmcImportPage() {
                 ) : null}
                 </div>
                 <div className={styles.footer}>
-                  <button type="button" className={styles.secondary} onClick={leaveReview} disabled={confirmOpen}>
+                  <Button type="button" variant="secondary" size="form" onClick={leaveReview} disabled={confirmOpen}>
                     <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
                     Back to Upload
-                  </button>
-                  <button type="button" className={styles.primary} disabled={!canImport || busy} onClick={() => setConfirmOpen(true)}>
+                  </Button>
+                  <Button type="button" size="form" disabled={!canImport || busy} onClick={() => setConfirmOpen(true)}>
                     Import {summary.new} New {summary.new === 1 ? 'Record' : 'Records'}
-                  </button>
+                  </Button>
                 </div>
               </section>
             </>
@@ -997,8 +1001,8 @@ export default function JmcImportPage() {
               <p>{result.added} new JMC {result.added === 1 ? 'record was' : 'records were'} successfully added to Web JMR.</p>
               <p>{result.skipped} existing {result.skipped === 1 ? 'record was' : 'records were'} skipped.</p>
               <div className={styles.formActions}>
-                <button type="button" className={styles.secondary} onClick={() => resetWorkflow()}>Import Another File</button>
-                <button type="button" className={styles.primary} onClick={() => scrollToHistory()}>View Import History</button>
+                <Button type="button" variant="secondary" size="form" onClick={() => resetWorkflow()}>Import Another File</Button>
+                <Button type="button" size="form" onClick={() => scrollToHistory()}>View Import History</Button>
               </div>
             </section>
           ) : null}
@@ -1018,11 +1022,11 @@ export default function JmcImportPage() {
               ) : null}
               <div className={styles.formActions}>
                 {preview && summary && summary.attention === 0 && summary.new > 0 ? (
-                  <button type="button" className={styles.primary} onClick={() => { setStep('review'); setConfirmOpen(true); }} disabled={busy}>
+                  <Button type="button" size="form" onClick={() => { setStep('review'); setConfirmOpen(true); }} disabled={busy}>
                     Retry Import
-                  </button>
+                  </Button>
                 ) : null}
-                <button type="button" className={styles.secondary} onClick={() => resetWorkflow()}>Back to Upload</button>
+                <Button type="button" variant="secondary" size="form" onClick={() => resetWorkflow()}>Back to Upload</Button>
               </div>
             </section>
           ) : null}
@@ -1036,13 +1040,13 @@ export default function JmcImportPage() {
               ) : null}
               <div className={styles.formActions}>
                 {storedImportToken() ? (
-                  <button type="button" className={styles.secondary} onClick={() => { void checkImportStatus(); }} disabled={statusChecking}>
+                  <Button type="button" variant="secondary" size="form" onClick={() => { void checkImportStatus(); }} disabled={statusChecking}>
                     Check Import Status
-                  </button>
+                  </Button>
                 ) : null}
-                <button type="button" className={styles.primary} onClick={() => scrollToHistory()}>
+                <Button type="button" size="form" onClick={() => scrollToHistory()}>
                   View Import History
-                </button>
+                </Button>
               </div>
             </section>
           ) : null}
@@ -1057,7 +1061,7 @@ export default function JmcImportPage() {
               {historyLoad === 'error' ? (
                 <div role="alert">
                   <p className={styles.statusError}>Couldn&apos;t load import history.</p>
-                  <button type="button" className={styles.secondary} onClick={() => setHistoryReload((value) => value + 1)}>Retry</button>
+                  <Button type="button" variant="secondary" size="form" onClick={() => setHistoryReload((value) => value + 1)}>Retry</Button>
                 </div>
               ) : null}
               {historyLoad === 'ready' && history.length === 0 ? (
@@ -1104,7 +1108,7 @@ export default function JmcImportPage() {
                         <td>{historyResultLabel(row)}</td>
                         <td>{row.importedBy}</td>
                         <td>
-                          <button type="button" className={styles.textButton} onClick={() => openHistory(row.id)}>Details</button>
+                          <Button type="button" variant="link" size="inline" className="text-base font-medium" onClick={() => openHistory(row.id)}>Details</Button>
                         </td>
                       </tr>
                     ))}
@@ -1164,10 +1168,10 @@ export default function JmcImportPage() {
               <span>Existing records in Web JMR will not be changed.</span>
             </p>
             <div className={styles.dialogActions}>
-              <button type="button" className={styles.secondary} onClick={() => setConfirmOpen(false)} disabled={busy}>Cancel</button>
-              <button type="button" className={styles.primary} onClick={onConfirm} disabled={busy}>
+              <Button type="button" variant="secondary" size="form" className={styles.dialogAction} onClick={() => setConfirmOpen(false)} disabled={busy}>Cancel</Button>
+              <Button type="button" size="form" className={styles.dialogAction} onClick={onConfirm} disabled={busy}>
                 Confirm Import
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -1220,10 +1224,10 @@ function PreviewTableRow({ row, onViewIssues }: { row: PreviewRow; onViewIssues:
       <td><span className={`${styles.pill} ${pill}`}>{label}</span></td>
       <td className={styles.wrapCell}>
         {row.result === 'new' ? '—' : row.result === 'exists' ? 'Already in Web JMR.' : row.issues.length > 0 ? (
-          <button type="button" className={styles.textButton} onClick={onViewIssues}>
+          <Button type="button" variant="link" size="inline" className="text-base font-medium" onClick={onViewIssues}>
             View issues
             <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          </Button>
         ) : 'Needs attention'}
       </td>
     </tr>
@@ -1353,10 +1357,10 @@ function EmptyState({ title, text, hint, action, icon }: {
         {hint ? <p className={styles.emptyText}>{hint}</p> : null}
       </div>
       {action ? (
-        <button type="button" className={styles.primary} onClick={action.onClick}>
+        <Button type="button" size="form" className={styles.emptyAction} onClick={action.onClick}>
           {action.label === 'Upload First File' ? <Upload size={16} strokeWidth={1.75} aria-hidden="true" /> : null}
           {action.label}
-        </button>
+        </Button>
       ) : null}
     </div>
   );

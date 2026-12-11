@@ -1,11 +1,68 @@
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Web JMR palette. Body styling still reads --bg and --text.
+  --muted and --accent are shadcn surface tokens. The original muted text
+  and brand blue live on --jmr-muted-text and --jmr-accent.
+*/
 :root {
-  --bg: #f6f7f8;
-  --panel: #ffffff;
-  --text: #26333d;
-  --muted: #56585a;
-  --border: #e1e4e8;
-  --accent: #3980c7;
-  --danger: #9b2c2c;
+  --jmr-bg: #f6f7f8;
+  --jmr-panel: #ffffff;
+  --jmr-text: #26333d;
+  --jmr-muted-text: #56585a;
+  --jmr-border: #e1e4e8;
+  --jmr-control-border: #d5dbe1;
+  --jmr-accent: #3980c7;
+  --jmr-accent-strong: #1d6aab;
+  --jmr-danger: #9b2c2c;
+  --jmr-hover: #f4f8fc;
+  --jmr-disabled: #e6e8eb;
+  --jmr-disabled-text: #9aa1a8;
+
+  --bg: var(--jmr-bg);
+  --panel: var(--jmr-panel);
+  --text: var(--jmr-text);
+  --danger: var(--jmr-danger);
+
+  --background: var(--jmr-bg);
+  --foreground: var(--jmr-text);
+  --card: var(--jmr-panel);
+  --card-foreground: var(--jmr-text);
+  --popover: var(--jmr-panel);
+  --popover-foreground: var(--jmr-text);
+  --primary: var(--jmr-accent);
+  --primary-foreground: #ffffff;
+  --secondary: var(--jmr-panel);
+  --secondary-foreground: var(--jmr-text);
+  --muted: var(--jmr-hover);
+  --muted-foreground: var(--jmr-muted-text);
+  --accent: var(--jmr-hover);
+  --accent-foreground: var(--jmr-text);
+  --destructive: var(--jmr-danger);
+  --border: var(--jmr-border);
+  --input: var(--jmr-control-border);
+  --ring: var(--jmr-accent);
+  --chart-1: var(--jmr-accent);
+  --chart-2: var(--jmr-accent-strong);
+  --chart-3: var(--jmr-muted-text);
+  --chart-4: var(--jmr-danger);
+  --chart-5: var(--jmr-text);
+  --radius: 0.5rem;
+  --sidebar: var(--jmr-panel);
+  --sidebar-foreground: var(--jmr-text);
+  --sidebar-primary: var(--jmr-accent);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--jmr-hover);
+  --sidebar-accent-foreground: var(--jmr-text);
+  --sidebar-border: var(--jmr-border);
+  --sidebar-ring: var(--jmr-accent);
 }
 
 * {
@@ -18,12 +75,78 @@ body {
   padding: 0;
   min-height: 100%;
   font-family: "Segoe UI", Tahoma, sans-serif;
+  line-height: normal;
   background: var(--bg);
   color: var(--text);
 }
 
-button,
-input,
-select {
-  font: inherit;
+@theme inline {
+  --font-heading: "Segoe UI", Tahoma, sans-serif;
+  --font-sans: "Segoe UI", Tahoma, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /*
+    Tailwind border utilities set a width and expect style to already be solid.
+    Width must start at 0. Setting only border-style leaves the initial width,
+    medium, which draws a thick border on labels and other slot elements.
+  */
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-width: 0;
+    border-style: solid;
+  }
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { GroupDetailSection } from './GroupDetailSection';
 import type { BuiltReport } from '../utils/reportCalculations';
 import styles from '../report.module.css';
@@ -31,8 +32,8 @@ export function GroupDetailTables({ report }: { report: BuiltReport }) {
         <div className={styles.sectionHead}>
           <h2 id="group-detail-tables-heading">Group Detail Tables</h2>
           <div className={`${styles.toolButtons} ${styles.noPrint}`}>
-            <button type="button" className={styles.textAction} onClick={expandAll}>Expand All</button>
-            <button type="button" className={styles.textAction} onClick={collapseAll}>Collapse All</button>
+            <Button type="button" variant="secondary" size="pill" onClick={expandAll}>Expand All</Button>
+            <Button type="button" variant="secondary" size="pill" onClick={collapseAll}>Collapse All</Button>
           </div>
         </div>
         <div className={styles.groupList}>

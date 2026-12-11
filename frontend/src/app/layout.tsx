@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { AppNav } from '@/components/AppNav';
+import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -15,8 +17,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <AppNav />
-        {children}
+        <TooltipProvider delay={400}>
+          <AppNav />
+          {children}
+          <Toaster />
+        </TooltipProvider>
       </body>
     </html>
   );

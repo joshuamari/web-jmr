@@ -4,7 +4,7 @@ import styles from '../section.module.css';
 const reports = [
   {
     href: '/reports/manhour-overtime',
-    title: 'Man-hour & Overtime Report',
+    title: 'Manhour Category Report',
     text: 'Regular man-hours and overtime by group, classification, and project.',
   },
 ];

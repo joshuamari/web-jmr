@@ -105,7 +105,7 @@ export function ManhourOvertimeReport() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <h1>Man-hour & Overtime Report</h1>
+        <h1>Manhour Category Report</h1>
       </header>
       <div className={styles.content}>
         <Link href="/reports" className={`${styles.back} ${styles.noPrint}`}>
@@ -246,7 +246,7 @@ export function ManhourOvertimeReport() {
           </>
         ) : null}
       </div>
-      {exportOpen && report && !exportDisabled ? (
+      {exportOpen && report && month && !exportDisabled ? (
         <ExportReportModal
           key={`${month}|${selectedGroupIds.join(',')}|${selectedClassificationIds.join(',')}|${projectQuery}`}
           report={report}

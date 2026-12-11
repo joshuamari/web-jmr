@@ -2,6 +2,11 @@
 
 import { useEffect, useId, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { ChevronDown, Download, Printer, Search, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { Classification, Group } from '../data/types';
 import { MonthYearPicker } from './MonthYearPicker';
 import styles from '../report.module.css';
@@ -49,7 +54,6 @@ export function ReportFilters({
   const [groupOpen, setGroupOpen] = useState(false);
   const classRootRef = useRef<HTMLDivElement>(null);
   const groupRootRef = useRef<HTMLDivElement>(null);
-  const selectAllRef = useRef<HTMLInputElement>(null);
   if (disabled && classOpen) setClassOpen(false);
   if (disabled && groupOpen) setGroupOpen(false);
   const monthId = useId();
@@ -61,17 +65,9 @@ export function ReportFilters({
 
   const selectedGroupSet = new Set(selectedGroupIds);
   const selectedCount = groups.filter((group) => selectedGroupSet.has(group.id)).length;
-  const allGroupsSelected = groups.length > 0 && selectedCount === groups.length;
-  const noGroupsSelected = selectedCount === 0;
 
   useMenuDismiss(classOpen, classRootRef, setClassOpen);
   useMenuDismiss(groupOpen, groupRootRef, setGroupOpen);
-
-  useEffect(() => {
-    if (selectAllRef.current) {
-      selectAllRef.current.indeterminate = !allGroupsSelected && !noGroupsSelected;
-    }
-  }, [groupOpen, allGroupsSelected, noGroupsSelected]);
 
   function toggleClassification(id: string) {
     const next = new Set(selectedClassificationIds);
@@ -87,14 +83,10 @@ export function ReportFilters({
     onGroupsChange(groups.filter((group) => next.has(group.id)).map((group) => group.id));
   }
 
-  function toggleAllGroups() {
-    onGroupsChange(allGroupsSelected ? [] : groups.map((group) => group.id));
-  }
-
   return (
     <div className={styles.toolbar}>
       <div className={`${styles.field} ${styles.fieldMonth}`}>
-        <label className={styles.label} id={`${monthId}-label`} htmlFor={monthId}>Month</label>
+        <Label variant="report" id={`${monthId}-label`} htmlFor={monthId}>Month</Label>
         <MonthYearPicker
           id={monthId}
           labelledBy={`${monthId}-label`}
@@ -105,42 +97,44 @@ export function ReportFilters({
       </div>
 
       <div className={`${styles.field} ${styles.fieldGroup}`} ref={groupRootRef}>
-        <span className={styles.label} id={`${groupButtonId}-label`}>Group</span>
-        <button
-          type="button"
-          id={groupButtonId}
-          className={styles.classButton}
-          aria-labelledby={`${groupButtonId}-label ${groupButtonId}`}
-          aria-expanded={groupOpen}
-          aria-controls={groupMenuId}
-          disabled={disabled}
-          title={groupLabel}
-          onClick={() => {
-            setGroupOpen((current) => !current);
-            setClassOpen(false);
-          }}
-        >
-          <span className={styles.classButtonLabel}>{groupLabel}</span>
-          <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className={groupOpen ? styles.chevronOpen : styles.chevron} />
-        </button>
+        <Label variant="report" id={`${groupButtonId}-label`} htmlFor={groupButtonId}>Group</Label>
+        <Tooltip disabled={groupOpen}>
+          <TooltipTrigger render={<span className="block min-w-0" />}>
+            <button
+              type="button"
+              id={groupButtonId}
+              className={styles.classButton}
+              aria-labelledby={`${groupButtonId}-label ${groupButtonId}`}
+              aria-expanded={groupOpen}
+              aria-controls={groupMenuId}
+              disabled={disabled}
+              onClick={() => {
+                setGroupOpen((current) => !current);
+                setClassOpen(false);
+              }}
+            >
+              <span className={styles.classButtonLabel}>{groupLabel}</span>
+              <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className={groupOpen ? styles.chevronOpen : styles.chevron} />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{groupLabel}</TooltipContent>
+        </Tooltip>
         {groupOpen ? (
           <div className={`${styles.menu} ${styles.groupMenu}`} id={groupMenuId}>
-            <label className={`${styles.option} ${styles.groupSelectAll}`}>
-              <input
-                ref={selectAllRef}
-                type="checkbox"
-                checked={allGroupsSelected}
-                onChange={toggleAllGroups}
-              />
-              <span>Select All Groups</span>
-            </label>
+            <div className={`${styles.menuActions} flex w-full items-center justify-between`}>
+              <Button type="button" variant="link" size="inline" className={styles.menuSelect} onClick={() => onGroupsChange(groups.map((group) => group.id))}>
+                Select all
+              </Button>
+              <Button type="button" variant="link" size="inline" className={styles.menuClear} onClick={() => onGroupsChange([])}>
+                Clear
+              </Button>
+            </div>
             <div className={styles.groupMenuList} role="group" aria-label="Groups">
               {groups.map((group) => (
                 <label key={group.id} className={styles.option}>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={selectedGroupSet.has(group.id)}
-                    onChange={() => toggleGroup(group.id)}
+                    onCheckedChange={() => toggleGroup(group.id)}
                   />
                   <span className={styles.optionName}>{group.name}</span>
                 </label>
@@ -157,7 +151,7 @@ export function ReportFilters({
       </div>
 
       <div className={`${styles.field} ${styles.fieldClass}`} ref={classRootRef}>
-        <span className={styles.label} id={`${classButtonId}-label`}>Classification</span>
+        <Label variant="report" id={`${classButtonId}-label`} htmlFor={classButtonId}>Classification</Label>
         <button
           type="button"
           id={classButtonId}
@@ -176,21 +170,20 @@ export function ReportFilters({
         </button>
         {classOpen ? (
           <div className={styles.menu} id={classMenuId}>
-            <div className={styles.menuActions}>
-              <button type="button" onClick={() => onClassificationsChange(classifications.map((item) => item.id))}>
+            <div className={`${styles.menuActions} flex w-full items-center justify-between`}>
+              <Button type="button" variant="link" size="inline" className={styles.menuSelect} onClick={() => onClassificationsChange(classifications.map((item) => item.id))}>
                 Select all
-              </button>
-              <button type="button" onClick={() => onClassificationsChange([])}>
+              </Button>
+              <Button type="button" variant="link" size="inline" className={styles.menuClear} onClick={() => onClassificationsChange([])}>
                 Clear
-              </button>
+              </Button>
             </div>
             <div role="group" aria-label="Classifications">
               {classifications.map((classification) => (
                 <label key={classification.id} className={styles.option}>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={selectedClassificationIds.includes(classification.id)}
-                    onChange={() => toggleClassification(classification.id)}
+                    onCheckedChange={() => toggleClassification(classification.id)}
                   />
                   <span>{classification.name}</span>
                 </label>
@@ -201,14 +194,14 @@ export function ReportFilters({
       </div>
 
       <div className={`${styles.field} ${styles.fieldSearch}`}>
-        <label className={styles.label} htmlFor={searchId}>Project</label>
+        <Label variant="report" htmlFor={searchId}>Project</Label>
         <div className={styles.searchControl}>
           <span className={styles.searchIcon} aria-hidden="true">
             <Search size={14} strokeWidth={1.75} />
           </span>
-          <input
+          <Input
             id={searchId}
-            className={`${styles.input} ${styles.searchInput}`}
+            className={styles.searchInput}
             type="search"
             value={projectQuery}
             disabled={disabled}
@@ -230,14 +223,24 @@ export function ReportFilters({
       </div>
 
       <div className={`${styles.actions} ${styles.noPrint}`}>
-        <button type="button" className={styles.outline} disabled={disabled} title="Print the summary report" onClick={onPrint}>
-          <Printer size={15} strokeWidth={1.75} aria-hidden="true" />
-          Print
-        </button>
-        <button type="button" className={styles.primary} disabled={disabled || exportDisabled} title={exportTitle} onClick={onExport}>
-          <Download size={15} strokeWidth={1.75} aria-hidden="true" />
-          Export to Excel
-        </button>
+        <Tooltip>
+          <TooltipTrigger render={<span className="inline-flex" />}>
+            <Button type="button" variant="outline" disabled={disabled} onClick={onPrint}>
+              <Printer size={15} strokeWidth={1.75} aria-hidden="true" />
+              Print
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Print the summary report</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger render={<span className="inline-flex" />}>
+            <Button type="button" disabled={disabled || exportDisabled} onClick={onExport}>
+              <Download size={15} strokeWidth={1.75} aria-hidden="true" />
+              Export to Excel
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{exportTitle}</TooltipContent>
+        </Tooltip>
       </div>
     </div>
   );
