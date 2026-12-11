@@ -2,6 +2,12 @@
 
 Internal history of meaningful application changes. While a feature is still in development, update its existing entry.
 
+## App URL during migration
+
+**Last updated:** 2026-12-11
+
+The new UI is mounted at `/web-jmr` so it can ship beside the current Web JMR at `/webJMR`. JMC import is `/web-jmr/jmc`. The man-hour report is `/web-jmr/reports/manhour-overtime`. This path becomes `/webjmr` only when the old app is no longer served.
+
 ## Shared frontend UI
 
 **Last updated:** 2026-12-10

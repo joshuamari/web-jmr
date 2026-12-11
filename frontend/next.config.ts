@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  basePath: "/webjmr",
+  basePath: "/web-jmr",
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {

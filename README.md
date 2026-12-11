@@ -80,7 +80,7 @@ npm install
 npm run dev
 ```
 
-The dev server listens on port 3000. With `basePath` set (see below), the page is **http://localhost:3000/webjmr**. The usual way to open it is through Apache: **http://localhost/webjmr**.
+The dev server listens on port 3000. With `basePath` set (see below), the page is **http://localhost:3000/web-jmr**. The usual way to open it is through Apache: **http://localhost/web-jmr**.
 
 Example `.env.local`:
 
@@ -104,15 +104,15 @@ npm start
 
 ---
 
-## 3. Serve the UI at `/webjmr` (Apache reverse proxy)
+## 3. Serve the UI at `/web-jmr` (Apache reverse proxy)
 
-Next.js cannot be served as plain files. Node has to stay running. Apache only forwards `http://localhost/webjmr` to `http://127.0.0.1:3000/webjmr`.
+Next.js cannot be served as plain files. Node has to stay running. Apache only forwards `http://localhost/web-jmr` to `http://127.0.0.1:3000/web-jmr`.
 
 The Laravel API is separate and is **not** proxied. It stays at `http://localhost/newwebjmr/api`, served from `backend/public`.
 
 Through the proxy, the page and the API are both `http://localhost`, so the browser sends the shared `userID` cookie on API calls.
 
-### 3.1 Tell Next.js it lives under `/webjmr`
+### 3.1 Tell Next.js it lives under `/web-jmr`
 
 `frontend/next.config.ts`:
 
@@ -120,7 +120,7 @@ Through the proxy, the page and the API are both `http://localhost`, so the brow
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  basePath: "/webjmr",
+  basePath: "/web-jmr",
   cacheComponents: true,
   partialPrefetching: true,
 };
@@ -128,7 +128,7 @@ const nextConfig: NextConfig = {
 export default nextConfig;
 ```
 
-Restart `npm run dev` after changing `basePath`. Pages, `/_next` assets, and client navigation then use `/webjmr`. `http://localhost:3000/` returns 404 on purpose; open `/webjmr`.
+Restart `npm run dev` after changing `basePath`. Pages, `/_next` assets, and client navigation then use `/web-jmr`. `http://localhost:3000/` returns 404 on purpose; open `/web-jmr`.
 
 ### 3.2 Turn on the Apache proxy modules
 
@@ -148,24 +148,24 @@ Include conf/extra/httpd-vhosts.conf
 
 `ProxyPass` does not work from `.htaccess`. It has to be in this server config.
 
-### 3.3 Proxy `/webjmr` in the virtual host
+### 3.3 Proxy `/web-jmr` in the virtual host
 
-Inside the `<VirtualHost *:80>` block in `C:\xampp\apache\conf\extra\httpd-vhosts.conf`. The WebSocket rule must be listed **before** the general `/webjmr` rules, or hot reload is sent to Next.js as a normal request and returns 404.
+Inside the `<VirtualHost *:80>` block in `C:\xampp\apache\conf\extra\httpd-vhosts.conf`. The WebSocket rule must be listed **before** the general `/web-jmr` rules, or hot reload is sent to Next.js as a normal request and returns 404.
 
 ```apache
 # Next.js dev overlay requests this font from the site root, ignoring basePath.
 ProxyPass /__nextjs_font http://127.0.0.1:3000/__nextjs_font
 ProxyPassReverse /__nextjs_font http://127.0.0.1:3000/__nextjs_font
 
-# Hot reload socket. Must be listed before the HTTP ProxyPass for /webjmr.
-ProxyPass /webjmr/_next/hmr ws://127.0.0.1:3000/webjmr/_next/hmr
-ProxyPassReverse /webjmr/_next/hmr ws://127.0.0.1:3000/webjmr/_next/hmr
+# Hot reload socket. Must be listed before the HTTP ProxyPass for /web-jmr.
+ProxyPass /web-jmr/_next/hmr ws://127.0.0.1:3000/web-jmr/_next/hmr
+ProxyPassReverse /web-jmr/_next/hmr ws://127.0.0.1:3000/web-jmr/_next/hmr
 
-ProxyPass /webjmr http://127.0.0.1:3000/webjmr
-ProxyPassReverse /webjmr http://127.0.0.1:3000/webjmr
+ProxyPass /web-jmr http://127.0.0.1:3000/web-jmr
+ProxyPassReverse /web-jmr http://127.0.0.1:3000/web-jmr
 
-ProxyPass /webjmr/ http://127.0.0.1:3000/webjmr/
-ProxyPassReverse /webjmr/ http://127.0.0.1:3000/webjmr/
+ProxyPass /web-jmr/ http://127.0.0.1:3000/web-jmr/
+ProxyPassReverse /web-jmr/ http://127.0.0.1:3000/web-jmr/
 ```
 
 `/__nextjs_font` and the `/_next/hmr` socket are only needed while `npm run dev` is running.
@@ -174,12 +174,12 @@ ProxyPassReverse /webjmr/ http://127.0.0.1:3000/webjmr/
 
 1. Leave `npm run dev` running in `frontend/`.
 2. In the XAMPP control panel, **Stop** then **Start** Apache. A config change is not picked up until Apache restarts.
-3. Open **http://localhost/webjmr**.
+3. Open **http://localhost/web-jmr**.
 
 Quick check from a terminal:
 
 ```bash
-curl -sI http://localhost/webjmr
+curl -sI http://localhost/web-jmr
 ```
 
 You should get a redirect or `200` from Next.js, not an Apache 404.
@@ -191,7 +191,7 @@ You should get a redirect or `200` from Next.js, not an Apache 404.
 1. **Start MySQL + Apache** (XAMPP).
 2. Confirm API: `http://localhost/newwebjmr/api/health`
 3. Start the UI: `cd frontend && npm run dev`
-4. Open **http://localhost/webjmr**. JMC import is **http://localhost/webjmr/jmc**. Reports are **http://localhost/webjmr/reports**.
+4. Open **http://localhost/web-jmr**. JMC import is **http://localhost/web-jmr/jmc**. Reports are **http://localhost/web-jmr/reports**.
 5. **Sign in** via the shared KDT / Web JMR login if prompted  
    (this app does **not** have its own login/logout page)
 6. On the JMC import screen:
@@ -258,8 +258,8 @@ If you still need the older non-Next UI:
 | Redirected to login | `userID` cookie missing / wrong domain; open KDT login first |
 | Access denied | Permission `permission_id = 2` not granted |
 | CORS / network error from :3000 | `CORS_ALLOWED_ORIGINS` and `NEXT_PUBLIC_API_BASE` |
-| `http://localhost/webjmr` is 404 | `npm run dev` running; proxy rules in `httpd-vhosts.conf`; Apache restarted after the edit |
-| Hot reload `ws://localhost/webjmr/_next/hmr` 404 | `proxy_wstunnel_module` loaded; WebSocket `ProxyPass` listed above the `/webjmr` rule; Apache restarted |
+| `http://localhost/web-jmr` is 404 | `npm run dev` running; proxy rules in `httpd-vhosts.conf`; Apache restarted after the edit |
+| Hot reload `ws://localhost/web-jmr/_next/hmr` 404 | `proxy_wstunnel_module` loaded; WebSocket `ProxyPass` listed above the `/web-jmr` rule; Apache restarted |
 | `/__nextjs_font` 404 in the dev overlay | `ProxyPass /__nextjs_font` in the same virtual host (dev only) |
 | API 500 on import | MySQL credentials; Excel format / headers; Laravel `storage/logs` |
 | Health OK but `/me` fails | Cookie present but user hash not found in `kdtlogin` |
