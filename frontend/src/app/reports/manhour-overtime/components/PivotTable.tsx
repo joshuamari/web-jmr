@@ -100,6 +100,8 @@ export function PivotTable({ report }: { report: BuiltReport }) {
       <div
         ref={setScroller}
         className={styles.pivotScroll}
+        tabIndex={0}
+        aria-labelledby="pivot-table-heading"
         style={{
           '--emp-left': `${sticky.empLeft}px`,
           '--name-left': `${sticky.nameLeft}px`,
