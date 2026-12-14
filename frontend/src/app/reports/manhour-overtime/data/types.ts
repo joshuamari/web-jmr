@@ -75,6 +75,8 @@ export type ManhourReportPayload = {
   projects: Project[];
   regularEntries: RegularEntry[];
   overtimeEntries: OvertimeEntry[];
+  /** `all` is every group. `assigned` is only the signed-in user's groups. */
+  groupScope: 'all' | 'assigned';
 };
 
 /** A table cell. Missing is not the same thing as a recorded zero. */

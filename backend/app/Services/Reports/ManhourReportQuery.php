@@ -11,9 +11,12 @@ class ManhourReportQuery
      * One calendar month of regular and overtime hours.
      * Leave (fldMHType 2) is omitted. Hours are minutes divided by 60.
      *
+     * When $allGroups is false, only $assignedGroups remain in the payload.
+     *
+     * @param  list<string>  $assignedGroups
      * @return array<string, mixed>
      */
-    public function forMonth(string $month): array
+    public function forMonth(string $month, bool $allGroups, array $assignedGroups = []): array
     {
         $start = $month.'-01';
         $end = (new DateTimeImmutable($start))->modify('first day of next month')->format('Y-m-d');
@@ -166,7 +169,7 @@ class ManhourReportQuery
         }
         unset($project);
 
-        return [
+        return self::withGroupScope([
             'month' => $month,
             'requestTypes' => [],
             'classifications' => ManhourCategoryRules::classifications(),
@@ -175,7 +178,72 @@ class ManhourReportQuery
             'projects' => $projectRows,
             'regularEntries' => $regularEntries,
             'overtimeEntries' => $overtimeEntries,
-        ];
+        ], $allGroups, $assignedGroups);
+    }
+
+    /**
+     * Keep every group, or only the abbreviations assigned to the user.
+     * Projects and hour rows that belong only to a removed group are removed too.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  list<string>  $assignedGroups
+     * @return array<string, mixed>
+     */
+    public static function withGroupScope(array $payload, bool $allGroups, array $assignedGroups): array
+    {
+        if ($allGroups) {
+            $payload['groupScope'] = 'all';
+
+            return $payload;
+        }
+
+        $allowed = [];
+        foreach ($assignedGroups as $group) {
+            $key = strtoupper(trim($group));
+            if ($key !== '') {
+                $allowed[$key] = true;
+            }
+        }
+
+        $groups = array_values(array_filter(
+            $payload['groups'],
+            static fn (array $group): bool => isset($allowed[strtoupper((string) $group['id'])])
+        ));
+        $employees = array_values(array_filter(
+            $payload['employees'],
+            static fn (array $employee): bool => isset($allowed[strtoupper((string) $employee['groupId'])])
+        ));
+        $employeeIds = [];
+        foreach ($employees as $employee) {
+            $employeeIds[(string) $employee['id']] = true;
+        }
+        $regularEntries = array_values(array_filter(
+            $payload['regularEntries'],
+            static fn (array $entry): bool => isset($employeeIds[(string) $entry['employeeId']])
+        ));
+        $overtimeEntries = array_values(array_filter(
+            $payload['overtimeEntries'],
+            static fn (array $entry): bool => isset($employeeIds[(string) $entry['employeeId']])
+        ));
+        $projectIds = [];
+        foreach ([$regularEntries, $overtimeEntries] as $entries) {
+            foreach ($entries as $entry) {
+                $projectIds[(string) $entry['projectId']] = true;
+            }
+        }
+        $projects = array_values(array_filter(
+            $payload['projects'],
+            static fn (array $project): bool => isset($projectIds[(string) $project['id']])
+        ));
+
+        $payload['groupScope'] = 'assigned';
+        $payload['groups'] = $groups;
+        $payload['employees'] = $employees;
+        $payload['projects'] = $projects;
+        $payload['regularEntries'] = $regularEntries;
+        $payload['overtimeEntries'] = $overtimeEntries;
+
+        return $payload;
     }
 
     /**

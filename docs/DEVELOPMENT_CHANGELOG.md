@@ -4,9 +4,11 @@ Internal history of meaningful application changes. While a feature is still in 
 
 ## App URL during migration
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-14
 
 The new UI is mounted at `/web-jmr` so it can ship beside the current Web JMR at `/webJMR`. JMC import is `/web-jmr/jmc`. The man-hour report is `/web-jmr/reports/manhour-overtime`. This path becomes `/webjmr` only when the old app is no longer served.
+
+`/web-jmr` and `/web-jmr/reports` are limited to Joshua Mari Coquia and Collene Keith Medrano. Anyone else is sent back to the current Web JMR. JMC and the man-hour report keep their own access checks.
 
 ## Shared frontend UI
 
@@ -32,7 +34,7 @@ The new UI is mounted at `/web-jmr` so it can ship beside the current Web JMR at
 
 ## Manhour Category Report
 
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-14
 
 **Module:** Reports
 
@@ -50,19 +52,25 @@ The new UI is mounted at `/web-jmr` so it can ship beside the current Web JMR at
 - Print of the summary. The detailed breakdown is left to Excel.
 - Responsive layout. Employee columns stay fixed while project columns scroll; the pivot also keeps the group column fixed.
 - Live month payload from `webjmrdb.dailyreport` and `projectstable`, with employee names from `kdtphdb.emp_prof`.
+- Access uses the Manhour Category Report permissions. Permission 61 opens the report. Without it, the user is sent back to the Web JMR reports menu. Permission 62 shows every group. Without permission 62, the report includes only the groups assigned to the user.
 
 ### Improved
 
 - Wide tables remain usable: horizontal scrolling, sticky identity columns, and long employee and project names truncated in the cell.
 
+### Fixed
+
+- Excel export downloads a real `.xlsx` workbook. Excel no longer warns that the file format and the `.xls` extension do not match.
+
 ### Developer Notes
 
-- Frontend report: `frontend/src/app/reports/manhour-overtime/`. The API is `GET /api/reports/manhour-overtime?month=YYYY-MM`, behind the same sign-in cookie as the other APIs. `data/loadReport.ts` loads that payload. Tables share `utils/reportCalculations.ts`.
+- Frontend report: `frontend/src/app/reports/manhour-overtime/`. The API is `GET /api/reports/manhour-overtime?month=YYYY-MM`, behind the same sign-in cookie as the other APIs. It also requires permission 61. `data/loadReport.ts` loads that payload. Tables share `utils/reportCalculations.ts`.
+- Assigned groups come from `kdtphdb_new.employee_group` and `group_list.abbreviation`, the same source as the other Web JMR reports. The API omits every other group from the payload.
 - Category: `fldDirect` 0 is KDT Indirect. When `fldDirect` is 1, `fldKHIIndirect` 1 is KHI Indirect and any other value is KHI Direct. No projects are marked KHI Indirect yet, so that column stays at zero until they are.
 - Hours belong to `projectstable.fldGroup`. Management, KDT Internal Activities, Training, Development, Analysis & IT, and Business Trip & Other have no project group, so those hours use `dailyreport.fldGroup`. The same employee can appear under more than one group. The grand total adds those rows separately.
 - `fldDuration` is minutes. Each employee-project total is stored as hours rounded to two decimals. `fldMHType` 0 is regular and 1 is overtime, both per project. Classification columns and project cells show regular plus overtime. Total Regular MH and Total OT stay separate, and Total MH is their sum. Group, classification, and project filters change both. Leave (`fldMHType` 2) is excluded.
 - The column code is `fldOrder` and the name is `fldProject`. A separated group table shows a project only when that group has a recorded value or a recorded zero, including overtime-only projects. A missing entry stays blank.
-- Excel is browser-generated SpreadsheetML saved as `.xls`, not an `.xlsx` package. Collapsed groups are still included because export uses calculated values.
+- Excel export is a browser-generated `.xlsx` workbook. Collapsed groups are still included because export uses calculated values.
 - The screen uses a calendar month. It does not use the old man-hour report's half-month cutoff, location split, or borrowed-employee rules.
-- Overall KDT Total is used only when group, classification, and project filters are all open.
-- Category and group rules are covered by `backend/tests/Unit/ManhourCategoryRulesTest.php`. The database query itself has no automated test.
+- Overall KDT Total is used only when the user has all-group access and the group, classification, and project filters are all open.
+- Category rules are covered by `backend/tests/Unit/ManhourCategoryRulesTest.php`. Group scope is covered by `backend/tests/Unit/ManhourReportAccessTest.php`. The database query itself has no automated test.

@@ -225,7 +225,7 @@ export function buildReport(payload: ManhourReportPayload, filters: ReportFilter
     && allClassificationIds.every((id) => selected.has(id))
     && selected.size === allClassificationIds.length;
   const allGroupsSelected = payload.groups.every((group) => selectedGroupIds.has(group.id));
-  const isUnfilteredKdt = allGroupsSelected && allSelected && query === '';
+  const isUnfilteredKdt = payload.groupScope === 'all' && allGroupsSelected && allSelected && query === '';
   const grand = aggregate(grandIds);
 
   return {

@@ -249,3 +249,7 @@ export function getLoginUrl() {
 export function getJmcUrl() {
   return process.env.NEXT_PUBLIC_WEBJMR_JMC_URL || '/webJMR/JMC';
 }
+
+export function getWebJmrReportsUrl() {
+  return '/webJMR/Reports';
+}

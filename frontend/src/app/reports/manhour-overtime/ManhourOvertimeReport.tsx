@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { ArrowLeft, Inbox, Info, LoaderCircle, SearchX, SlidersHorizontal, Users } from 'lucide-react';
+import { getLoginUrl, getWebJmrReportsUrl } from '@/lib/api';
 import { currentReportMonth, formatReportMonth } from './components/MonthYearPicker';
-import { loadManhourReport } from './data/loadReport';
+import { loadManhourReport, ReportLoadError } from './data/loadReport';
 import type { Classification, Group, ManhourReportPayload } from './data/types';
 import { ExportReportModal } from './components/ExportReportModal';
 import { GroupDetailTables } from './components/GroupDetailTables';
@@ -50,6 +50,14 @@ export function ManhourOvertimeReport() {
       setLoading(false);
     }).catch((error: unknown) => {
       if (cancelled) return;
+      if (error instanceof ReportLoadError && error.status === 401) {
+        window.location.href = getLoginUrl();
+        return;
+      }
+      if (error instanceof ReportLoadError && error.status === 403) {
+        window.location.href = getWebJmrReportsUrl();
+        return;
+      }
       setPayload(null);
       setLoadError(error instanceof Error && error.message ? error.message : 'The report could not be loaded.');
       setLoading(false);
@@ -109,10 +117,10 @@ export function ManhourOvertimeReport() {
         <h1>Manhour Category Report</h1>
       </header>
       <div className={styles.content}>
-        <Link href="/reports" className={`${styles.back} ${styles.noPrint}`}>
+        <a href={getWebJmrReportsUrl()} className={`${styles.back} ${styles.noPrint}`}>
           <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
           Back to Reports
-        </Link>
+        </a>
 
         <ReportFilters
           month={month ?? ''}
@@ -145,7 +153,11 @@ export function ManhourOvertimeReport() {
         ) : null}
 
         {!loading && loadError ? (
-          <ReportEmptyState icon={<Inbox size={20} strokeWidth={1.75} aria-hidden="true" />} title="Report unavailable" text={loadError} />
+          <ReportEmptyState
+            icon={<Inbox size={20} strokeWidth={1.75} aria-hidden="true" />}
+            title="Report unavailable"
+            text={loadError}
+          />
         ) : null}
 
         {!loading && !loadError && report ? (
@@ -161,7 +173,11 @@ export function ManhourOvertimeReport() {
               <ReportEmptyState
                 icon={<Inbox size={20} strokeWidth={1.75} aria-hidden="true" />}
                 title="No report data"
-                text={`No man-hour data is available for ${monthLabel}.`}
+                text={
+                  payload?.groupScope === 'assigned'
+                    ? `No man-hour data for your groups is available for ${monthLabel}.`
+                    : `No man-hour data is available for ${monthLabel}.`
+                }
               />
             ) : null}
 

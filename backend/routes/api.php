@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AppShellAccessController;
 use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\JmcImportController;
 use App\Http\Controllers\Api\ManhourReportController;
@@ -11,6 +12,7 @@ Route::get('/health', HealthController::class);
 
 Route::middleware([ResolveUserFromUserIdCookie::class])->group(function () {
     Route::get('/me', MeController::class);
+    Route::get('/app-shell-access', AppShellAccessController::class);
     Route::get('/jmc/template', [JmcImportController::class, 'template']);
     Route::post('/jmc/preview', [JmcImportController::class, 'preview']);
     Route::get('/jmc/preview/{token}', [JmcImportController::class, 'show']);

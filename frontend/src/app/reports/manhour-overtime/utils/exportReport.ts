@@ -5,10 +5,10 @@ import { roundHours } from './formatHours';
 import type { AggregateRow, BuiltReport, GroupReportRow, RequestColumn } from './reportCalculations';
 
 /**
- * Browser-only Excel export. The workbook is SpreadsheetML, which Excel opens
- * without an extra library. It is saved as .xls because this format is not an
- * Office Open XML (.xlsx) package. Freeze panes, merged headers, fills, and
- * numeric formats are supported here.
+ * Browser-only Excel export. The download is a real Office Open XML (.xlsx)
+ * package, so Excel does not warn that the extension and the file contents
+ * disagree. Freeze panes, merged headers, fills, and numeric formats are
+ * written into that package.
  *
  * Values come from the calculated report, not from the rendered tables, so
  * collapsed groups are still included.
@@ -32,10 +32,56 @@ export type WorkbookContext = {
 };
 
 const INVALID_SHEET_CHARS = /[\\/?*[\]:]/g;
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const NUMBER_FORMAT = '#,##0.00;-#,##0.00;0.00';
+
+const STYLE_INDEX: Record<string, number> = {
+  text: 1,
+  empNo: 2,
+  title: 3,
+  sectionTitle: 4,
+  request: 5,
+  classHead: 6,
+  projectHead: 7,
+  corner: 8,
+  totalHead: 9,
+  number: 10,
+  subtotalNum: 11,
+  groupLabel: 12,
+  groupNum: 13,
+  totalName: 14,
+  totalNum: 15,
+};
+
+type SheetCell = {
+  style: string;
+  value?: string | number;
+  type?: 'string' | 'number';
+  mergeAcross?: number;
+  mergeDown?: number;
+  index?: number;
+};
+
+type SheetRow = {
+  cells: SheetCell[];
+  height?: number;
+};
+
+type BuiltSheet = {
+  rows: SheetRow[];
+  widths: number[];
+  freezeRows: number;
+  freezeColumns: number;
+};
+
+type NamedSheet = {
+  name: string;
+  sheet: BuiltSheet;
+};
 
 export function exportFileName(monthLabel: string): string {
   const slug = monthLabel.trim().replace(/[^\w]+/g, '_').replace(/^_|_$/g, '') || 'Report';
-  return `Manhour_Category_${slug}.xls`;
+  return `Manhour_Category_${slug}.xlsx`;
 }
 
 export function countExportWorksheets(selection: {
@@ -56,8 +102,10 @@ export function downloadConfiguredWorkbook(
   context: WorkbookContext,
   selection: ExportSelection,
 ) {
-  const xml = buildConfiguredWorkbook(report, context, selection);
-  const blob = new Blob(['\uFEFF', xml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  const bytes = buildConfiguredWorkbook(report, context, selection);
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  const blob = new Blob([buffer], { type: XLSX_MIME });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -72,7 +120,7 @@ export function buildConfiguredWorkbook(
   report: BuiltReport,
   _context: WorkbookContext,
   selection: ExportSelection,
-): string {
+): Uint8Array {
   const groups = selectedGroups(report, selection.groupIds);
   const worksheetCount = countExportWorksheets({
     includeSummary: selection.includeSummary,
@@ -90,42 +138,34 @@ export function buildConfiguredWorkbook(
     : 'Selected Groups Total';
   const grand = allGroupsSelected ? report.grand : sumEmployeeAggregates(groups, report);
   const usedNames = new Set<string>();
-  const sheets: string[] = [];
+  const sheets: NamedSheet[] = [];
 
   if (selection.includeSummary) {
-    const built = summarySheet(report, groups, grand, totalLabel);
-    sheets.push(worksheet(uniqueSheetName('Group Summary', usedNames), built));
+    sheets.push({
+      name: uniqueSheetName('Group Summary', usedNames),
+      sheet: summarySheet(report, groups, grand, totalLabel),
+    });
   }
 
   if (selection.includeDetails && selection.layout === 'separate') {
     groups.forEach((group) => {
       const view = buildGroupDetailView(group, report);
-      const built = groupDetailSheet(group, view);
-      sheets.push(worksheet(uniqueSheetName(group.group.name, usedNames), built));
+      sheets.push({
+        name: uniqueSheetName(group.group.name, usedNames),
+        sheet: groupDetailSheet(group, view),
+      });
     });
   }
 
   if (selection.includeDetails && selection.layout === 'combined') {
-    const built = combinedDetailSheet(groups, report);
-    sheets.push(worksheet(uniqueSheetName('Group Details', usedNames), built));
+    sheets.push({
+      name: uniqueSheetName('Group Details', usedNames),
+      sheet: combinedDetailSheet(groups, report),
+    });
   }
 
-  return [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<?mso-application progid="Excel.Sheet"?>',
-    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
-    styles(),
-    ...sheets,
-    '</Workbook>',
-  ].join('');
+  return packageWorkbook(sheets);
 }
-
-type BuiltSheet = {
-  rows: string[];
-  widths: number[];
-  freezeRows: number;
-  freezeColumns: number;
-};
 
 function summarySheet(
   report: BuiltReport,
@@ -193,7 +233,7 @@ function combinedDetailSheet(groups: GroupReportRow[], report: BuiltReport): Bui
   return { rows, widths: widest, freezeRows: 1, freezeColumns: 2 };
 }
 
-function detailHeaderRows(view: GroupDetailView): string[] {
+function detailHeaderRows(view: GroupDetailView): SheetRow[] {
   if (view.requestColumns.length === 0) {
     return [row([
       textCell('Emp No.', 'corner'),
@@ -215,7 +255,7 @@ function detailHeaderRows(view: GroupDetailView): string[] {
       textCell('Total MH', 'totalHead', undefined, 1),
     ], 20),
   ];
-  const projectCells: string[] = [];
+  const projectCells: SheetCell[] = [];
   view.requestColumns.forEach((band, bandIndex) => {
     band.classifications.forEach((column, columnIndex) => {
       column.projects.forEach((project, projectIndex) => {
@@ -231,7 +271,7 @@ function detailHeaderRows(view: GroupDetailView): string[] {
   return rows;
 }
 
-function detailBodyRows(group: GroupReportRow, view: GroupDetailView): string[] {
+function detailBodyRows(group: GroupReportRow, view: GroupDetailView): SheetRow[] {
   const rows = group.employees.map((employee) => row([
     textCell(employee.employee.employeeNo, 'empNo'),
     textCell(employee.employee.name, 'text'),
@@ -248,10 +288,10 @@ function detailNumbers(
   totals: AggregateRow,
   columns: RequestColumn[],
   kind: 'employee' | 'group',
-): string[] {
+): SheetCell[] {
   const projectStyle = kind === 'group' ? 'groupNum' : 'number';
   const totalStyle = kind === 'group' ? 'groupNum' : 'subtotalNum';
-  const cells: string[] = [];
+  const cells: SheetCell[] = [];
   columns.forEach((band) => {
     band.classifications.forEach((column) => {
       column.projects.forEach((project) => {
@@ -281,13 +321,13 @@ function detailWidths(view: GroupDetailView): number[] {
   return widths;
 }
 
-function classificationNumbers(totals: AggregateRow, report: BuiltReport, style: string): string[] {
+function classificationNumbers(totals: AggregateRow, report: BuiltReport, style: string): SheetCell[] {
   return report.requestColumns.flatMap((band) => band.classifications.map((column) => (
     hoursCell(totals.hoursByClassification.get(column.classification.id) ?? { status: 'missing' }, style)
   )));
 }
 
-function titleRow(): string {
+function titleRow(): SheetRow {
   return row([textCell('Manhour Category Report', 'title')]);
 }
 
@@ -371,93 +411,380 @@ function uniqueSheetName(raw: string, used: Set<string>): string {
   return candidate;
 }
 
-function worksheet(name: string, sheet: BuiltSheet): string {
-  return `<Worksheet ss:Name="${escapeXml(name)}"><Table>${columnsXml(sheet.widths)}${sheet.rows.join('')}</Table>${freezeXml(sheet.freezeRows, sheet.freezeColumns)}</Worksheet>`;
+function row(cells: SheetCell[], height?: number): SheetRow {
+  return height ? { cells, height } : { cells };
 }
 
-function columnsXml(widths: number[]): string {
-  return widths.map((width, index) => (
-    `<Column ss:Index="${index + 1}" ss:AutoFitWidth="0" ss:Width="${width}"/>`
-  )).join('');
+function textCell(
+  value: string,
+  style: string,
+  mergeAcross?: number,
+  mergeDown?: number,
+  index?: number,
+): SheetCell {
+  return {
+    style,
+    type: 'string',
+    value: asText(value),
+    mergeAcross,
+    mergeDown,
+    index,
+  };
 }
 
-function freezeXml(rowsFrozen: number, columnsFrozen: number): string {
-  if (rowsFrozen <= 0 && columnsFrozen <= 0) return '';
-  const parts = ['<FreezePanes/>', '<FrozenNoSplit/>'];
-  if (rowsFrozen > 0) {
-    parts.push(`<SplitHorizontal>${rowsFrozen}</SplitHorizontal>`);
-    parts.push(`<TopRowBottomPane>${rowsFrozen}</TopRowBottomPane>`);
-  }
-  if (columnsFrozen > 0) {
-    parts.push(`<SplitVertical>${columnsFrozen}</SplitVertical>`);
-    parts.push(`<LeftColumnRightPane>${columnsFrozen}</LeftColumnRightPane>`);
-  }
-  parts.push('<ActivePane>0</ActivePane>');
-  return `<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">${parts.join('')}</WorksheetOptions>`;
-}
-
-function row(cells: string[], height?: number): string {
-  const heightAttr = height ? ` ss:AutoFitHeight="0" ss:Height="${height}"` : '';
-  return `<Row${heightAttr}>${cells.join('')}</Row>`;
-}
-
-function textCell(value: string, style: string, mergeAcross?: number, mergeDown?: number, index?: number): string {
-  return `<Cell ${attrs(style, mergeAcross, mergeDown, index)}><Data ss:Type="String">${escapeXml(asText(value))}</Data></Cell>`;
-}
-
-function hoursCell(cell: HoursCell, style: string): string {
-  if (cell.status === 'missing') return `<Cell ss:StyleID="${style}"/>`;
-  const value = cell.status === 'zero' ? 0 : cell.hours;
-  return `<Cell ss:StyleID="${style}"><Data ss:Type="Number">${value}</Data></Cell>`;
-}
-
-function attrs(style: string, mergeAcross?: number, mergeDown?: number, index?: number): string {
-  const parts = [`ss:StyleID="${style}"`];
-  if (index) parts.push(`ss:Index="${index}"`);
-  if (mergeAcross && mergeAcross > 0) parts.push(`ss:MergeAcross="${mergeAcross}"`);
-  if (mergeDown && mergeDown > 0) parts.push(`ss:MergeDown="${mergeDown}"`);
-  return parts.join(' ');
+function hoursCell(cell: HoursCell, style: string): SheetCell {
+  if (cell.status === 'missing') return { style };
+  return {
+    style,
+    type: 'number',
+    value: cell.status === 'zero' ? 0 : cell.hours,
+  };
 }
 
 function asText(value: string): string {
   return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 }
 
-function borderXml(): string {
-  return `<Borders>
-      <Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D5E2EC"/>
-      <Border ss:Position="Left" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D5E2EC"/>
-      <Border ss:Position="Right" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D5E2EC"/>
-      <Border ss:Position="Top" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#D5E2EC"/>
-    </Borders>`;
+function packageWorkbook(sheets: NamedSheet[]): Uint8Array {
+  const files: ZipEntry[] = [
+    { name: '[Content_Types].xml', data: xmlBytes(contentTypesXml(sheets.length)) },
+    { name: '_rels/.rels', data: xmlBytes(rootRelsXml()) },
+    { name: 'xl/workbook.xml', data: xmlBytes(workbookXml(sheets)) },
+    { name: 'xl/_rels/workbook.xml.rels', data: xmlBytes(workbookRelsXml(sheets.length)) },
+    { name: 'xl/styles.xml', data: xmlBytes(stylesXml()) },
+    ...sheets.map((item, index) => ({
+      name: `xl/worksheets/sheet${index + 1}.xml`,
+      data: xmlBytes(worksheetXml(item.sheet)),
+    })),
+  ];
+  return zipStore(files);
 }
 
-function styles(): string {
-  const numberFormat = '#,##0.00;-#,##0.00;0.00';
-  const borders = borderXml();
-  return `<Styles>
-    <Style ss:ID="text"><Font ss:FontName="Calibri" ss:Size="10" ss:Color="#26333D"/>${borders}</Style>
-    <Style ss:ID="empNo"><Font ss:FontName="Calibri" ss:Size="10" ss:Color="#26333D"/>${borders}<Alignment ss:Horizontal="Left"/></Style>
-    <Style ss:ID="title"><Font ss:FontName="Calibri" ss:Size="14" ss:Bold="1" ss:Color="#1B3A5C"/></Style>
-    <Style ss:ID="sectionTitle"><Font ss:FontName="Calibri" ss:Size="12" ss:Bold="1" ss:Color="#1B3A5C"/><Interior ss:Color="#F3F8FB" ss:Pattern="Solid"/></Style>
-    <Style ss:ID="request"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#234B70"/><Interior ss:Color="#C9DEF0" ss:Pattern="Solid"/>${borders}<Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/></Style>
-    <Style ss:ID="classHead"><Font ss:FontName="Calibri" ss:Size="9" ss:Bold="1" ss:Color="#234B70"/><Interior ss:Color="#DCE9F6" ss:Pattern="Solid"/>${borders}<Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/></Style>
-    <Style ss:ID="projectHead"><Font ss:FontName="Calibri" ss:Size="8" ss:Color="#234B70"/><Interior ss:Color="#EDF4FB" ss:Pattern="Solid"/>${borders}<Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/></Style>
-    <Style ss:ID="corner"><Font ss:FontName="Calibri" ss:Size="9" ss:Bold="1" ss:Color="#234B70"/><Interior ss:Color="#E6F0FA" ss:Pattern="Solid"/>${borders}<Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/></Style>
-    <Style ss:ID="totalHead"><Font ss:FontName="Calibri" ss:Size="9" ss:Bold="1" ss:Color="#234B70"/><Interior ss:Color="#C9DEF0" ss:Pattern="Solid"/>${borders}<Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/></Style>
-    <Style ss:ID="number"><Font ss:FontName="Calibri" ss:Size="10" ss:Color="#26333D"/>${borders}<Alignment ss:Horizontal="Right"/><NumberFormat ss:Format="${numberFormat}"/></Style>
-    <Style ss:ID="subtotalNum"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#1E5C91"/>${borders}<Alignment ss:Horizontal="Right"/><NumberFormat ss:Format="${numberFormat}"/></Style>
-    <Style ss:ID="groupLabel"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#1E5C91"/><Interior ss:Color="#EDF5FC" ss:Pattern="Solid"/>${borders}</Style>
-    <Style ss:ID="groupNum"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#1E5C91"/><Interior ss:Color="#EDF5FC" ss:Pattern="Solid"/>${borders}<Alignment ss:Horizontal="Right"/><NumberFormat ss:Format="${numberFormat}"/></Style>
-    <Style ss:ID="totalName"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#1E5C91"/><Interior ss:Color="#DCE8FA" ss:Pattern="Solid"/>${borders}</Style>
-    <Style ss:ID="totalNum"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#1E5C91"/><Interior ss:Color="#DCE8FA" ss:Pattern="Solid"/>${borders}<Alignment ss:Horizontal="Right"/><NumberFormat ss:Format="${numberFormat}"/></Style>
-  </Styles>`;
+function contentTypesXml(sheetCount: number): string {
+  const sheets = Array.from({ length: sheetCount }, (_, index) => (
+    `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+  )).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+    + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
+    + `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`
+    + `<Default Extension="xml" ContentType="application/xml"/>`
+    + `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>`
+    + `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>`
+    + sheets
+    + `</Types>`;
+}
+
+function rootRelsXml(): string {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+    + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+    + `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>`
+    + `</Relationships>`;
+}
+
+function workbookXml(sheets: NamedSheet[]): string {
+  const items = sheets.map((item, index) => (
+    `<sheet name="${escapeXmlAttr(item.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`
+  )).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+    + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
+    + `<sheets>${items}</sheets>`
+    + `</workbook>`;
+}
+
+function workbookRelsXml(sheetCount: number): string {
+  const sheets = Array.from({ length: sheetCount }, (_, index) => (
+    `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`
+  )).join('');
+  const styleId = sheetCount + 1;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+    + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
+    + sheets
+    + `<Relationship Id="rId${styleId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`
+    + `</Relationships>`;
+}
+
+function worksheetXml(sheet: BuiltSheet): string {
+  const merges: string[] = [];
+  let maxColumn = sheet.widths.length;
+  const rows = sheet.rows.map((sheetRow, rowOffset) => {
+    const rowIndex = rowOffset + 1;
+    let column = 1;
+    const cells: string[] = [];
+    sheetRow.cells.forEach((cell) => {
+      if (cell.index) column = cell.index;
+      const ref = `${columnName(column)}${rowIndex}`;
+      cells.push(cellXml(ref, cell));
+      const across = cell.mergeAcross && cell.mergeAcross > 0 ? cell.mergeAcross : 0;
+      const down = cell.mergeDown && cell.mergeDown > 0 ? cell.mergeDown : 0;
+      if (across > 0 || down > 0) {
+        merges.push(`${ref}:${columnName(column + across)}${rowIndex + down}`);
+      }
+      maxColumn = Math.max(maxColumn, column + across);
+      column += 1 + across;
+    });
+    const height = sheetRow.height ? ` ht="${sheetRow.height}" customHeight="1"` : '';
+    return `<row r="${rowIndex}"${height}>${cells.join('')}</row>`;
+  });
+  const lastRow = Math.max(sheet.rows.length, 1);
+  const dimension = `A1:${columnName(Math.max(maxColumn, 1))}${lastRow}`;
+  const cols = sheet.widths.map((width, index) => (
+    `<col min="${index + 1}" max="${index + 1}" width="${columnWidth(width)}" customWidth="1"/>`
+  )).join('');
+  const mergeXml = merges.length === 0
+    ? ''
+    : `<mergeCells count="${merges.length}">${merges.map((ref) => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+    + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+    + `<dimension ref="${dimension}"/>`
+    + sheetViewXml(sheet.freezeRows, sheet.freezeColumns)
+    + `<cols>${cols}</cols>`
+    + `<sheetData>${rows.join('')}</sheetData>`
+    + mergeXml
+    + `</worksheet>`;
+}
+
+function sheetViewXml(rowsFrozen: number, columnsFrozen: number): string {
+  if (rowsFrozen <= 0 && columnsFrozen <= 0) {
+    return `<sheetViews><sheetView workbookViewId="0"/></sheetViews>`;
+  }
+  const topLeft = `${columnName(columnsFrozen + 1)}${rowsFrozen + 1}`;
+  let activePane = 'bottomRight';
+  if (rowsFrozen > 0 && columnsFrozen <= 0) activePane = 'bottomLeft';
+  if (rowsFrozen <= 0 && columnsFrozen > 0) activePane = 'topRight';
+  const xSplit = columnsFrozen > 0 ? ` xSplit="${columnsFrozen}"` : '';
+  const ySplit = rowsFrozen > 0 ? ` ySplit="${rowsFrozen}"` : '';
+  return `<sheetViews><sheetView workbookViewId="0">`
+    + `<pane${xSplit}${ySplit} topLeftCell="${topLeft}" activePane="${activePane}" state="frozen"/>`
+    + `<selection pane="${activePane}" activeCell="${topLeft}" sqref="${topLeft}"/>`
+    + `</sheetView></sheetViews>`;
+}
+
+function cellXml(ref: string, cell: SheetCell): string {
+  const style = STYLE_INDEX[cell.style] ?? 0;
+  if (cell.type === 'string') {
+    return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(String(cell.value ?? ''))}</t></is></c>`;
+  }
+  if (cell.type === 'number') {
+    return `<c r="${ref}" s="${style}"><v>${cell.value}</v></c>`;
+  }
+  return `<c r="${ref}" s="${style}"/>`;
+}
+
+function columnName(index: number): string {
+  let n = index;
+  let name = '';
+  while (n > 0) {
+    const remainder = (n - 1) % 26;
+    name = String.fromCharCode(65 + remainder) + name;
+    n = Math.floor((n - 1) / 26);
+  }
+  return name;
+}
+
+function columnWidth(points: number): string {
+  const pixels = points * 96 / 72;
+  const width = Math.max((pixels - 5) / 7, 0);
+  return (Math.round(width * 100) / 100).toFixed(2);
+}
+
+function stylesXml(): string {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
+    + `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+    + `<numFmts count="1"><numFmt numFmtId="164" formatCode="${escapeXmlAttr(NUMBER_FORMAT)}"/></numFmts>`
+    + `<fonts count="8">`
+    + fontXml(11, '000000', false)
+    + fontXml(10, '26333D', false)
+    + fontXml(14, '1B3A5C', true)
+    + fontXml(12, '1B3A5C', true)
+    + fontXml(10, '234B70', true)
+    + fontXml(9, '234B70', true)
+    + fontXml(8, '234B70', false)
+    + fontXml(10, '1E5C91', true)
+    + `</fonts>`
+    + `<fills count="9">`
+    + `<fill><patternFill patternType="none"/></fill>`
+    + `<fill><patternFill patternType="gray125"/></fill>`
+    + fillXml('F3F8FB')
+    + fillXml('C9DEF0')
+    + fillXml('DCE9F6')
+    + fillXml('EDF4FB')
+    + fillXml('E6F0FA')
+    + fillXml('EDF5FC')
+    + fillXml('DCE8FA')
+    + `</fills>`
+    + `<borders count="2">`
+    + `<border><left/><right/><top/><bottom/><diagonal/></border>`
+    + `<border>`
+    + borderSide('left')
+    + borderSide('right')
+    + borderSide('top')
+    + borderSide('bottom')
+    + `<diagonal/>`
+    + `</border>`
+    + `</borders>`
+    + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
+    + `<cellXfs count="16">`
+    + xf(0, 0, 0, 0)
+    + xf(0, 1, 0, 1)
+    + xf(0, 1, 0, 1, { horizontal: 'left' })
+    + xf(0, 2, 0, 0)
+    + xf(0, 3, 2, 0)
+    + xf(0, 4, 3, 1, { horizontal: 'center', vertical: 'center', wrap: true })
+    + xf(0, 5, 4, 1, { horizontal: 'center', vertical: 'center', wrap: true })
+    + xf(0, 6, 5, 1, { horizontal: 'center', vertical: 'center', wrap: true })
+    + xf(0, 5, 6, 1, { horizontal: 'center', vertical: 'center', wrap: true })
+    + xf(0, 5, 3, 1, { horizontal: 'center', vertical: 'center', wrap: true })
+    + xf(164, 1, 0, 1, { horizontal: 'right' })
+    + xf(164, 7, 0, 1, { horizontal: 'right' })
+    + xf(0, 7, 7, 1)
+    + xf(164, 7, 7, 1, { horizontal: 'right' })
+    + xf(0, 7, 8, 1)
+    + xf(164, 7, 8, 1, { horizontal: 'right' })
+    + `</cellXfs>`
+    + `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>`
+    + `</styleSheet>`;
+}
+
+function fontXml(size: number, rgb: string, bold: boolean): string {
+  return `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><color rgb="FF${rgb}"/><name val="Calibri"/><family val="2"/></font>`;
+}
+
+function fillXml(rgb: string): string {
+  return `<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor indexed="64"/></patternFill></fill>`;
+}
+
+function borderSide(position: string): string {
+  return `<${position} style="thin"><color rgb="FFD5E2EC"/></${position}>`;
+}
+
+function xf(
+  numFmtId: number,
+  fontId: number,
+  fillId: number,
+  borderId: number,
+  alignment?: { horizontal?: string; vertical?: string; wrap?: boolean },
+): string {
+  const applyNumber = numFmtId === 0 ? '' : ' applyNumberFormat="1"';
+  const applyAlign = alignment ? ' applyAlignment="1"' : '';
+  const open = `<xf numFmtId="${numFmtId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyFont="1" applyFill="1" applyBorder="1"${applyNumber}${applyAlign}`;
+  if (!alignment) return `${open}/>`;
+  const horizontal = alignment.horizontal ? ` horizontal="${alignment.horizontal}"` : '';
+  const vertical = alignment.vertical ? ` vertical="${alignment.vertical}"` : '';
+  const wrap = alignment.wrap ? ' wrapText="1"' : '';
+  return `${open}><alignment${horizontal}${vertical}${wrap}/></xf>`;
 }
 
 function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/>/g, '&gt;');
+}
+
+function escapeXmlAttr(value: string): string {
+  return escapeXml(value).replace(/"/g, '&quot;');
+}
+
+type ZipEntry = {
+  name: string;
+  data: Uint8Array;
+};
+
+function xmlBytes(xml: string): Uint8Array {
+  return new TextEncoder().encode(xml);
+}
+
+function zipStore(entries: ZipEntry[]): Uint8Array {
+  const encoder = new TextEncoder();
+  const time = 0;
+  const date = ((2026 - 1980) << 9) | (12 << 5) | 14;
+  const parts: Uint8Array[] = [];
+  const centrals: Uint8Array[] = [];
+  let offset = 0;
+
+  entries.forEach((entry) => {
+    const name = encoder.encode(entry.name);
+    const crc = crc32(entry.data);
+    const size = entry.data.length;
+    const local = new Uint8Array(30 + name.length);
+    const view = new DataView(local.buffer);
+    view.setUint32(0, 0x04034b50, true);
+    view.setUint16(4, 20, true);
+    view.setUint16(6, 0, true);
+    view.setUint16(8, 0, true);
+    view.setUint16(10, time, true);
+    view.setUint16(12, date, true);
+    view.setUint32(14, crc, true);
+    view.setUint32(18, size, true);
+    view.setUint32(22, size, true);
+    view.setUint16(26, name.length, true);
+    view.setUint16(28, 0, true);
+    local.set(name, 30);
+
+    const central = new Uint8Array(46 + name.length);
+    const centralView = new DataView(central.buffer);
+    centralView.setUint32(0, 0x02014b50, true);
+    centralView.setUint16(4, 20, true);
+    centralView.setUint16(6, 20, true);
+    centralView.setUint16(8, 0, true);
+    centralView.setUint16(10, 0, true);
+    centralView.setUint16(12, time, true);
+    centralView.setUint16(14, date, true);
+    centralView.setUint32(16, crc, true);
+    centralView.setUint32(20, size, true);
+    centralView.setUint32(24, size, true);
+    centralView.setUint16(28, name.length, true);
+    centralView.setUint16(30, 0, true);
+    centralView.setUint16(32, 0, true);
+    centralView.setUint16(34, 0, true);
+    centralView.setUint16(36, 0, true);
+    centralView.setUint32(38, 0, true);
+    centralView.setUint32(42, offset, true);
+    central.set(name, 46);
+
+    parts.push(local, entry.data);
+    centrals.push(central);
+    offset += local.length + size;
+  });
+
+  const centralSize = centrals.reduce((sum, part) => sum + part.length, 0);
+  const end = new Uint8Array(22);
+  const endView = new DataView(end.buffer);
+  endView.setUint32(0, 0x06054b50, true);
+  endView.setUint16(4, 0, true);
+  endView.setUint16(6, 0, true);
+  endView.setUint16(8, entries.length, true);
+  endView.setUint16(10, entries.length, true);
+  endView.setUint32(12, centralSize, true);
+  endView.setUint32(16, offset, true);
+  endView.setUint16(20, 0, true);
+  return concatBytes([...parts, ...centrals, end]);
+}
+
+function concatBytes(parts: Uint8Array[]): Uint8Array {
+  const total = parts.reduce((sum, part) => sum + part.length, 0);
+  const out = new Uint8Array(total);
+  let position = 0;
+  parts.forEach((part) => {
+    out.set(part, position);
+    position += part.length;
+  });
+  return out;
+}
+
+const CRC_TABLE = new Uint32Array(256);
+for (let n = 0; n < 256; n += 1) {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) {
+    c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+  }
+  CRC_TABLE[n] = c >>> 0;
+}
+
+function crc32(data: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < data.length; i += 1) {
+    crc = CRC_TABLE[(crc ^ data[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
 }
