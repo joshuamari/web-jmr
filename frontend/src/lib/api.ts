@@ -1,3 +1,5 @@
+import type { ManhourReportPayload } from '@/app/reports/manhour-overtime/data/types';
+
 export type MeUser = {
   username: string;
   employeeNumber: number;
@@ -115,6 +117,11 @@ export function messageFrom(body: { message?: string } | null, fallback: string)
 
 export function getMe() {
   return request<{ data: MeUser }>('/me');
+}
+
+export function getManhourReport(month: string) {
+  const params = new URLSearchParams({ month });
+  return request<{ data: ManhourReportPayload }>(`/reports/manhour-overtime?${params.toString()}`);
 }
 
 export function previewExcel(

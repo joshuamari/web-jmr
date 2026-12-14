@@ -11,7 +11,7 @@ export function GroupSummaryTable({ report }: { report: BuiltReport }) {
       <div className={styles.summaryScroll}>
         <table className={styles.summaryTable}>
           <caption className={styles.srOnly}>
-            Regular man-hours by group and classification, with monthly overtime
+            Man-hours by group and classification. Each classification includes regular hours and overtime.
           </caption>
           <colgroup>
             <col className={styles.groupCol} />
@@ -24,22 +24,7 @@ export function GroupSummaryTable({ report }: { report: BuiltReport }) {
           </colgroup>
           <thead>
             <tr>
-              <th rowSpan={2} className={styles.summaryGroupHead} scope="col">Group</th>
-              {report.requestColumns.map((band) => (
-                <th
-                  key={band.requestType.id}
-                  colSpan={band.classifications.length}
-                  className={styles.requestHeadCell}
-                  scope="colgroup"
-                >
-                  {band.requestType.name}
-                </th>
-              ))}
-              <th rowSpan={2} className={styles.summaryTotalHead} scope="col">Total Regular MH</th>
-              <th rowSpan={2} className={styles.summaryTotalHead} scope="col">Total OT</th>
-              <th rowSpan={2} className={`${styles.summaryTotalHead} ${styles.totalMhHead}`} scope="col">Total MH</th>
-            </tr>
-            <tr>
+              <th className={styles.summaryGroupHead} scope="col">Group</th>
               {report.requestColumns.flatMap((band) => band.classifications.map((column) => (
                 <th
                   key={column.classification.id}
@@ -49,6 +34,9 @@ export function GroupSummaryTable({ report }: { report: BuiltReport }) {
                   {column.classification.name}
                 </th>
               )))}
+              <th className={styles.summaryTotalHead} scope="col">Total Regular MH</th>
+              <th className={styles.summaryTotalHead} scope="col">Total OT</th>
+              <th className={`${styles.summaryTotalHead} ${styles.totalMhHead}`} scope="col">Total MH</th>
             </tr>
           </thead>
           <tbody>
@@ -76,7 +64,7 @@ function SummaryNumbers({ totals, report }: { totals: AggregateRow; report: Buil
     <>
       {report.requestColumns.flatMap((band) => band.classifications.map((column) => (
         <td key={column.classification.id} className={styles.num}>
-          <HoursValue cell={totals.regularByClassification.get(column.classification.id)} />
+          <HoursValue cell={totals.hoursByClassification.get(column.classification.id)} />
         </td>
       )))}
       <td className={`${styles.num} ${styles.totalCol}`}><HoursValue cell={totals.regularHours} /></td>

@@ -52,14 +52,12 @@ export type RegularEntry = {
   hours: number;
 };
 
-/**
- * Overtime for one employee for the whole month.
- * Not allocated to a project or a classification.
- */
+/** Overtime charged to one employee, one project, one month. */
 export type OvertimeEntry = {
   id: string;
   month: string;
   employeeId: string;
+  projectId: string;
   hours: number;
 };
 

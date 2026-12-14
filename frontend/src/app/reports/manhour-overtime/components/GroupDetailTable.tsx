@@ -57,7 +57,7 @@ export function GroupDetailTable({
     return () => observer.disconnect();
   }, [scroller, empHeader, nameHeader]);
 
-  const headerDepth = view.requestColumns.length > 0 ? 3 : 1;
+  const headerDepth = view.requestColumns.length > 0 ? 2 : 1;
   const classCount = view.requestColumns.reduce((sum, band) => sum + band.classifications.length, 0);
   const minWidth = EMP_WIDTH
     + NAME_WIDTH
@@ -77,7 +77,7 @@ export function GroupDetailTable({
     >
       <table className={styles.detailTable} style={{ width: `max(100%, ${minWidth}px)` }}>
         <caption className={styles.srOnly}>
-          {`${group.group.name} employee man-hours by applicable project, with classification subtotals and monthly overtime`}
+          {`${group.group.name} employee man-hours by applicable project, with classification subtotals and overtime`}
         </caption>
         <colgroup>
           <col style={{ width: EMP_WIDTH }} />
@@ -94,30 +94,21 @@ export function GroupDetailTable({
           <tr>
             <th ref={setEmpHeader} rowSpan={headerDepth} className={styles.cornerEmp} scope="col">Emp No.</th>
             <th ref={setNameHeader} rowSpan={headerDepth} className={styles.cornerName} scope="col">Employee</th>
-            {view.requestColumns.map((band) => (
-              <th key={band.requestType.id} colSpan={band.columnCount} className={styles.requestHead} scope="colgroup">
-                <span className={styles.bandLabel}>{band.requestType.name}</span>
+            {view.requestColumns.flatMap((band) => band.classifications.map((column) => (
+              <th
+                key={column.classification.id}
+                colSpan={column.projects.length + 1}
+                className={styles.classHead}
+                scope="colgroup"
+                title={column.classification.name}
+              >
+                <span className={styles.bandLabel}>{column.classification.name}</span>
               </th>
-            ))}
+            )))}
             <th rowSpan={headerDepth} className={styles.totalHead} scope="col">Total Regular MH</th>
             <th rowSpan={headerDepth} className={styles.totalHead} scope="col">Total OT</th>
             <th rowSpan={headerDepth} className={`${styles.totalHead} ${styles.totalMhHead}`} scope="col">Total MH</th>
           </tr>
-          {view.requestColumns.length > 0 ? (
-            <tr>
-              {view.requestColumns.flatMap((band) => band.classifications.map((column) => (
-                <th
-                  key={column.classification.id}
-                  colSpan={column.projects.length + 1}
-                  className={styles.classHead}
-                  scope="colgroup"
-                  title={column.classification.name}
-                >
-                  <span className={styles.bandLabel}>{column.classification.name}</span>
-                </th>
-              )))}
-            </tr>
-          ) : null}
           {view.requestColumns.length > 0 ? (
             <tr>
               {view.requestColumns.flatMap((band) => band.classifications.flatMap((column) => {
@@ -126,10 +117,10 @@ export function GroupDetailTable({
                     key={project.id}
                     className={styles.projectHead}
                     scope="col"
-                    title={`${project.jrd} — ${project.name}`}
+                    title={project.jrd ? `${project.jrd} — ${project.name}` : project.name}
                   >
                     <span className={styles.projectHeadText}>
-                      <span className={styles.jrdCode}>{project.jrd}</span>
+                      {project.jrd ? <span className={styles.jrdCode}>{project.jrd}</span> : null}
                       <span className={styles.projectTitle}>{project.name}</span>
                     </span>
                   </th>
@@ -174,12 +165,12 @@ function DataCells({ totals, columns }: { totals: AggregateRow; columns: Request
       {columns.flatMap((band) => band.classifications.flatMap((column) => {
         const projectCells = column.projects.map((project) => (
           <td key={project.id} className={styles.num}>
-            <HoursValue cell={totals.regularByProject.get(project.id)} />
+            <HoursValue cell={totals.hoursByProject.get(project.id)} />
           </td>
         ));
         projectCells.push(
           <td key={`${column.classification.id}-subtotal`} data-kind="subtotal" className={styles.num}>
-            <HoursValue cell={totals.regularByClassification.get(column.classification.id)} />
+            <HoursValue cell={totals.hoursByClassification.get(column.classification.id)} />
           </td>,
         );
         return projectCells;

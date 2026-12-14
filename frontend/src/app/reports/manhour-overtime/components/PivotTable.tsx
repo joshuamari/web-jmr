@@ -18,7 +18,7 @@ export function PivotTable({ report }: { report: BuiltReport }) {
   const view = useMemo(() => buildPivotView(report), [report]);
   const classCount = view.requestColumns.reduce((sum, band) => sum + band.classifications.length, 0);
   const lockedWidth = GROUP_WIDTH + EMP_WIDTH + NAME_WIDTH + classCount * SUBTOTAL_WIDTH + 3 * TOTAL_WIDTH;
-  const headerDepth = view.requestColumns.length > 0 ? 3 : 1;
+  const headerDepth = view.requestColumns.length > 0 ? 2 : 1;
   const lastProjectId = view.requestColumns.at(-1)?.classifications.at(-1)?.projects.at(-1)?.id ?? '';
 
   const [projectLayout, setProjectLayout] = useState({ width: PROJECT_WIDTH, remainder: 0 });
@@ -28,13 +28,12 @@ export function PivotTable({ report }: { report: BuiltReport }) {
     span: GROUP_WIDTH + EMP_WIDTH + NAME_WIDTH,
     scrollport: 1200,
     top2: 30,
-    top3: 60,
+    top3: 30,
   });
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [groupHeader, setGroupHeader] = useState<HTMLTableCellElement | null>(null);
   const [empHeader, setEmpHeader] = useState<HTMLTableCellElement | null>(null);
   const [nameHeader, setNameHeader] = useState<HTMLTableCellElement | null>(null);
-  const [requestHead, setRequestHead] = useState<HTMLTableCellElement | null>(null);
   const [classHead, setClassHead] = useState<HTMLTableCellElement | null>(null);
 
   useLayoutEffect(() => {
@@ -60,15 +59,14 @@ export function PivotTable({ report }: { report: BuiltReport }) {
       const empW = empHeader.offsetWidth;
       const nameW = nameHeader.offsetWidth;
       if (groupW === 0 || empW === 0 || nameW === 0) return;
-      const top2 = requestHead ? Math.round(requestHead.getBoundingClientRect().height) : 0;
-      const classH = classHead ? Math.round(classHead.getBoundingClientRect().height) : 0;
+      const top2 = classHead ? Math.round(classHead.getBoundingClientRect().height) : 0;
       const next = {
         empLeft: groupW,
         nameLeft: groupW + empW,
         span: groupW + empW + nameW,
         scrollport: port,
         top2,
-        top3: top2 + classH,
+        top3: top2,
       };
       setSticky((current) => (
         current.empLeft === next.empLeft
@@ -87,10 +85,9 @@ export function PivotTable({ report }: { report: BuiltReport }) {
     observer.observe(groupHeader);
     observer.observe(empHeader);
     observer.observe(nameHeader);
-    if (requestHead) observer.observe(requestHead);
     if (classHead) observer.observe(classHead);
     return () => observer.disconnect();
-  }, [scroller, groupHeader, empHeader, nameHeader, requestHead, classHead, lockedWidth, view.projectCount]);
+  }, [scroller, groupHeader, empHeader, nameHeader, classHead, lockedWidth, view.projectCount]);
 
   const tableWidth = lockedWidth + view.projectCount * projectLayout.width + projectLayout.remainder;
   let classHeaderIndex = 0;
@@ -114,7 +111,7 @@ export function PivotTable({ report }: { report: BuiltReport }) {
       >
         <table className={styles.pivotTable} style={{ width: tableWidth, minWidth: tableWidth }}>
           <caption className={styles.srOnly}>
-            {`Employee man-hours for every selected group, with ${view.projectCount} shared project columns, classification subtotals, and monthly overtime`}
+            {`Employee man-hours for every selected group, with ${view.projectCount} shared project columns, classification subtotals, and overtime`}
           </caption>
           <colgroup>
             <col style={{ width: GROUP_WIDTH }} />
@@ -148,18 +145,22 @@ export function PivotTable({ report }: { report: BuiltReport }) {
               <th ref={setNameHeader} rowSpan={headerDepth} className={styles.cornerName} scope="col">
                 <span className={styles.pivotHeadLabel}>Employee</span>
               </th>
-              {view.requestColumns.map((band, bandIndex) => (
-                <th
-                  key={band.requestType.id}
-                  ref={bandIndex === 0 ? setRequestHead : undefined}
-                  colSpan={band.columnCount}
-                  className={styles.requestHead}
-                  scope="colgroup"
-                  title={band.requestType.name}
-                >
-                  <span className={styles.bandLabel}>{band.requestType.name}</span>
-                </th>
-              ))}
+              {view.requestColumns.flatMap((band) => band.classifications.map((column) => {
+                const headerIndex = classHeaderIndex;
+                classHeaderIndex += 1;
+                return (
+                  <th
+                    key={column.classification.id}
+                    ref={headerIndex === 0 ? setClassHead : undefined}
+                    colSpan={column.projects.length + 1}
+                    className={styles.classHead}
+                    scope="colgroup"
+                    title={column.classification.name}
+                  >
+                    <span className={styles.bandLabel}>{column.classification.name}</span>
+                  </th>
+                );
+              }))}
               <th rowSpan={headerDepth} className={styles.totalHead} scope="col">
                 <span className={styles.pivotHeadLabel}>Total Regular MH</span>
               </th>
@@ -172,36 +173,16 @@ export function PivotTable({ report }: { report: BuiltReport }) {
             </tr>
             {view.requestColumns.length > 0 ? (
               <tr>
-                {view.requestColumns.flatMap((band) => band.classifications.map((column) => {
-                  const headerIndex = classHeaderIndex;
-                  classHeaderIndex += 1;
-                  return (
-                    <th
-                      key={column.classification.id}
-                      ref={headerIndex === 0 ? setClassHead : undefined}
-                      colSpan={column.projects.length + 1}
-                      className={styles.classHead}
-                      scope="colgroup"
-                      title={column.classification.name}
-                    >
-                      <span className={styles.bandLabel}>{column.classification.name}</span>
-                    </th>
-                  );
-                }))}
-              </tr>
-            ) : null}
-            {view.requestColumns.length > 0 ? (
-              <tr>
                 {view.requestColumns.flatMap((band) => band.classifications.flatMap((column) => {
                   const projectHeaders = column.projects.map((project) => (
                     <th
                       key={project.id}
                       className={styles.projectHead}
                       scope="col"
-                      title={`${project.jrd} — ${project.name}`}
+                      title={project.jrd ? `${project.jrd} — ${project.name}` : project.name}
                     >
                       <span className={styles.projectHeadText}>
-                        <span className={styles.jrdCode}>{project.jrd}</span>
+                        {project.jrd ? <span className={styles.jrdCode}>{project.jrd}</span> : null}
                         <span className={styles.projectTitle}>{project.name}</span>
                       </span>
                     </th>
@@ -269,12 +250,12 @@ function DataCells({ totals, columns }: { totals: AggregateRow; columns: Request
       {columns.flatMap((band) => band.classifications.flatMap((column) => {
         const projectCells = column.projects.map((project) => (
           <td key={project.id} className={styles.num}>
-            <HoursValue cell={totals.regularByProject.get(project.id)} />
+            <HoursValue cell={totals.hoursByProject.get(project.id)} />
           </td>
         ));
         projectCells.push(
           <td key={`${column.classification.id}-subtotal`} data-kind="subtotal" className={styles.num}>
-            <HoursValue cell={totals.regularByClassification.get(column.classification.id)} />
+            <HoursValue cell={totals.hoursByClassification.get(column.classification.id)} />
           </td>,
         );
         return projectCells;

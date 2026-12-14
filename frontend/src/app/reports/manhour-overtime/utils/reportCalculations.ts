@@ -9,19 +9,12 @@ import type {
 import { hoursOf, roundHours } from './formatHours';
 
 /**
- * Temporary overtime assumption — mock data only, not a confirmed business rule.
+ * Regular hours and overtime are both stored per employee per project.
+ * They do not overlap. Total MH = regular + overtime.
  *
- * Regular project man-hours and overtime do not overlap.
- * Overtime is stored per employee per month and is not allocated to a project
- * or a classification.
- *
- * Total Regular MH = sum of regular project man-hours in the current filter.
- * Total OT = sum of monthly overtime for employees in the selected groups.
- * Total MH = Total Regular MH + Total OT.
- *
- * A project or classification filter changes regular hours only. It must not
- * be presented as a filter of overtime. Adjust this module if recorded project
- * hours already include overtime.
+ * Group, classification, and project filters change both. Each project cell
+ * and each classification column is regular plus overtime. Total Regular MH
+ * and Total OT stay separate.
  */
 
 export type ReportFilterState = {
@@ -45,7 +38,12 @@ export type RequestColumn = {
 
 export type AggregateRow = {
   regularByProject: Map<string, HoursCell>;
+  overtimeByProject: Map<string, HoursCell>;
+  /** Regular plus overtime for one project. Shown in the category columns. */
+  hoursByProject: Map<string, HoursCell>;
   regularByClassification: Map<string, HoursCell>;
+  /** Regular plus overtime for one classification. */
+  hoursByClassification: Map<string, HoursCell>;
   regularHours: HoursCell;
   overtimeHours: HoursCell;
   totalHours: HoursCell;
@@ -110,7 +108,8 @@ export function buildReport(payload: ManhourReportPayload, filters: ReportFilter
   });
   const overtimeMap = new Map<string, number>();
   payload.overtimeEntries.forEach((entry) => {
-    overtimeMap.set(entry.employeeId, roundHours((overtimeMap.get(entry.employeeId) ?? 0) + entry.hours));
+    const key = entryKey(entry.employeeId, entry.projectId);
+    overtimeMap.set(key, roundHours((overtimeMap.get(key) ?? 0) + entry.hours));
   });
 
   const employeesByGroup = new Map<string, Employee[]>();
@@ -129,41 +128,70 @@ export function buildReport(payload: ManhourReportPayload, filters: ReportFilter
     .slice()
     .sort((a, b) => a.sortOrder - b.sortOrder);
 
-  const regularCell = (employeeId: string, projectId: string): HoursCell => {
-    const key = entryKey(employeeId, projectId);
-    if (!regularMap.has(key)) return { status: 'missing' };
-    const hours = regularMap.get(key) ?? 0;
-    return hours === 0 ? { status: 'zero' } : { status: 'value', hours };
+  const selectedEmployeeIds = new Set<string>();
+  groups.forEach((group) => {
+    (employeesByGroup.get(group.id) ?? []).forEach((employee) => selectedEmployeeIds.add(employee.id));
+  });
+  const touchedProjectIds = new Set<string>();
+  const noteTouched = (map: Map<string, number>) => {
+    map.forEach((_hours, key) => {
+      const splitAt = key.indexOf('\u0000');
+      const employeeId = key.slice(0, splitAt);
+      const projectId = key.slice(splitAt + 1);
+      if (selectedEmployeeIds.has(employeeId)) touchedProjectIds.add(projectId);
+    });
   };
+  noteTouched(regularMap);
+  noteTouched(overtimeMap);
+  const visibleProjects = projects.filter((project) => touchedProjectIds.has(project.id));
 
-  const overtimeCell = (employeeId: string): HoursCell => {
-    if (!overtimeMap.has(employeeId)) return { status: 'missing' };
-    const hours = overtimeMap.get(employeeId) ?? 0;
+  const hourCell = (map: Map<string, number>, employeeId: string, projectId: string): HoursCell => {
+    const key = entryKey(employeeId, projectId);
+    if (!map.has(key)) return { status: 'missing' };
+    const hours = map.get(key) ?? 0;
     return hours === 0 ? { status: 'zero' } : { status: 'value', hours };
   };
 
   const aggregate = (employeeIds: readonly string[]): AggregateRow => {
     const regularByProject = new Map<string, HoursCell>();
-    projects.forEach((project) => {
-      regularByProject.set(project.id, sumCells(employeeIds.map((id) => regularCell(id, project.id))));
+    const overtimeByProject = new Map<string, HoursCell>();
+    const hoursByProject = new Map<string, HoursCell>();
+    visibleProjects.forEach((project) => {
+      const regular = sumCells(employeeIds.map((id) => hourCell(regularMap, id, project.id)));
+      const overtime = sumCells(employeeIds.map((id) => hourCell(overtimeMap, id, project.id)));
+      regularByProject.set(project.id, regular);
+      overtimeByProject.set(project.id, overtime);
+      hoursByProject.set(project.id, addRegularAndOt(regular, overtime));
     });
     const regularByClassification = new Map<string, HoursCell>();
+    const hoursByClassification = new Map<string, HoursCell>();
     classifications.forEach((classification) => {
-      const classProjects = projects.filter((project) => project.classificationId === classification.id);
+      const classProjects = visibleProjects.filter((project) => project.classificationId === classification.id);
       regularByClassification.set(
         classification.id,
         classProjects.length === 0
           ? { status: 'zero' }
           : sumCells(classProjects.map((project) => regularByProject.get(project.id) ?? { status: 'missing' })),
       );
+      hoursByClassification.set(
+        classification.id,
+        classProjects.length === 0
+          ? { status: 'zero' }
+          : sumCells(classProjects.map((project) => hoursByProject.get(project.id) ?? { status: 'missing' })),
+      );
     });
     const regularHours = classifications.length === 0
       ? { status: 'zero' as const }
       : sumCells(classifications.map((classification) => regularByClassification.get(classification.id) ?? { status: 'missing' }));
-    const overtimeHours = sumCells(employeeIds.map((id) => overtimeCell(id)));
+    const overtimeHours = visibleProjects.length === 0
+      ? { status: 'zero' as const }
+      : sumCells(visibleProjects.map((project) => overtimeByProject.get(project.id) ?? { status: 'missing' }));
     return {
       regularByProject,
+      overtimeByProject,
+      hoursByProject,
       regularByClassification,
+      hoursByClassification,
       regularHours,
       overtimeHours,
       totalHours: addRegularAndOt(regularHours, overtimeHours),
@@ -206,8 +234,8 @@ export function buildReport(payload: ManhourReportPayload, filters: ReportFilter
     noClassificationsSelected: classifications.length === 0,
     projectFilterActive: query !== '',
     classificationFilterActive: !allSelected,
-    requestColumns: buildRequestColumns(payload.requestTypes, classifications, projects),
-    projects,
+    requestColumns: buildRequestColumns(classifications, visibleProjects),
+    projects: visibleProjects,
     classifications,
     groups: groupRows,
     grand,
@@ -297,27 +325,23 @@ export function findReconciliationIssues(report: BuiltReport): string[] {
 }
 
 function buildRequestColumns(
-  requestTypes: RequestType[],
   classifications: Classification[],
   projects: Project[],
 ): RequestColumn[] {
-  return requestTypes
-    .slice()
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .map((requestType) => {
-      const columns = classifications
-        .filter((classification) => classification.requestTypeId === requestType.id)
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((classification) => ({
-          classification,
-          projects: projects
-            .filter((project) => project.classificationId === classification.id)
-            .sort((a, b) => a.sortOrder - b.sortOrder || a.jrd.localeCompare(b.jrd)),
-        }));
-      const columnCount = columns.reduce((sum, column) => sum + column.projects.length + 1, 0);
-      return { requestType, classifications: columns, columnCount };
-    })
-    .filter((band) => band.classifications.length > 0);
+  return classifications.map((classification) => {
+    const classProjects = projects
+      .filter((project) => project.classificationId === classification.id)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.jrd.localeCompare(b.jrd) || a.name.localeCompare(b.name));
+    return {
+      requestType: { id: classification.id, name: classification.name, sortOrder: classification.sortOrder },
+      classifications: [{ classification, projects: classProjects }],
+      columnCount: classProjects.length + 1,
+    };
+  });
+}
+
+export function isRecorded(cell: HoursCell | undefined): boolean {
+  return cell !== undefined && cell.status !== 'missing';
 }
 
 function sumCells(cells: HoursCell[]): HoursCell {

@@ -3,10 +3,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Inbox, Info, LoaderCircle, SearchX, SlidersHorizontal, Users } from 'lucide-react';
-import { CLASSIFICATIONS, GROUPS } from './data/mockData';
 import { currentReportMonth, formatReportMonth } from './components/MonthYearPicker';
 import { loadManhourReport } from './data/loadReport';
-import type { Group, ManhourReportPayload } from './data/types';
+import type { Classification, Group, ManhourReportPayload } from './data/types';
 import { ExportReportModal } from './components/ExportReportModal';
 import { GroupDetailTables } from './components/GroupDetailTables';
 import { PivotTable } from './components/PivotTable';
@@ -21,10 +20,8 @@ type DetailView = 'pivot' | 'group';
 
 export function ManhourOvertimeReport() {
   const [month, setMonth] = useState<string | null>(null);
-  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>(() => GROUPS.map((group) => group.id));
-  const [selectedClassificationIds, setSelectedClassificationIds] = useState<string[]>(
-    CLASSIFICATIONS.map((classification) => classification.id),
-  );
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
+  const [selectedClassificationIds, setSelectedClassificationIds] = useState<string[]>([]);
   const [projectQuery, setProjectQuery] = useState('');
   const [payload, setPayload] = useState<ManhourReportPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -47,12 +44,14 @@ export function ManhourOvertimeReport() {
     loadManhourReport(month).then((next) => {
       if (cancelled) return;
       setPayload(next);
+      setSelectedGroupIds(next.groups.map((group) => group.id));
+      setSelectedClassificationIds(next.classifications.map((classification) => classification.id));
       setLoadError(null);
       setLoading(false);
-    }).catch(() => {
+    }).catch((error: unknown) => {
       if (cancelled) return;
       setPayload(null);
-      setLoadError('The report could not be loaded.');
+      setLoadError(error instanceof Error && error.message ? error.message : 'The report could not be loaded.');
       setLoading(false);
     });
     return () => {
@@ -72,9 +71,11 @@ export function ManhourOvertimeReport() {
   const monthIsEmpty = !!payload && payload.groups.length === 0 && payload.projects.length === 0
     && payload.regularEntries.length === 0 && payload.overtimeEntries.length === 0;
   const monthLabel = month ? formatReportMonth(month) : '';
-  const groupLabel = describeGroups(GROUPS, selectedGroupIds);
+  const groups = payload?.groups ?? [];
+  const classifications = payload?.classifications ?? [];
+  const groupLabel = describeGroups(groups, selectedGroupIds);
   const noGroupsSelected = selectedGroupIds.length === 0;
-  const classificationLabel = describeClassifications(selectedClassificationIds);
+  const classificationLabel = describeClassifications(classifications, selectedClassificationIds);
   const searchLabel = projectQuery.trim() ? projectQuery.trim() : 'All projects';
 
   const exportDisabled = !report || monthIsEmpty || report.noClassificationsSelected || report.groups.length === 0;
@@ -115,10 +116,10 @@ export function ManhourOvertimeReport() {
 
         <ReportFilters
           month={month ?? ''}
-          groups={GROUPS}
+          groups={groups}
           selectedGroupIds={selectedGroupIds}
           groupLabel={groupLabel}
-          classifications={CLASSIFICATIONS}
+          classifications={classifications}
           selectedClassificationIds={selectedClassificationIds}
           classificationLabel={classificationLabel}
           projectQuery={projectQuery}
@@ -176,7 +177,7 @@ export function ManhourOvertimeReport() {
               <ReportEmptyState
                 icon={<SlidersHorizontal size={20} strokeWidth={1.75} aria-hidden="true" />}
                 title="No classifications selected"
-                text="Select at least one classification to calculate regular man-hours. Overtime above is still the monthly total for the selected groups."
+                text="Select at least one classification to calculate regular man-hours and overtime."
               />
             ) : null}
 
@@ -189,7 +190,7 @@ export function ManhourOvertimeReport() {
             ) : null}
 
             {showSummary && report.summary.regularHours === 0 ? (
-              <p className={styles.inlineNote}>No regular man-hours are recorded for this selection. Group rows stay visible, and overtime is unchanged.</p>
+              <p className={styles.inlineNote}>No regular man-hours are recorded for this selection. Group rows stay visible.</p>
             ) : null}
 
             {showSummary ? <GroupSummaryTable report={report} /> : null}
@@ -239,7 +240,7 @@ export function ManhourOvertimeReport() {
                 icon={<SearchX size={20} strokeWidth={1.75} aria-hidden="true" />}
                 title="No matching projects"
                 text={projectQuery.trim()
-                  ? 'No projects match this search. Classification totals above are zero because no project columns are included. Overtime is unchanged because it is not recorded on projects.'
+                  ? 'No projects match this search. Regular man-hours and overtime above are zero because no project columns are included.'
                   : 'No projects are available for the selected classifications.'}
               />
             ) : null}
@@ -273,11 +274,11 @@ function describeGroups(groups: readonly Group[], selectedIds: readonly string[]
   return `${chosen.length} Groups Selected`;
 }
 
-function describeClassifications(selectedIds: readonly string[]): string {
+function describeClassifications(classifications: readonly Classification[], selectedIds: readonly string[]): string {
   if (selectedIds.length === 0) return 'None selected';
-  if (selectedIds.length === CLASSIFICATIONS.length) return 'All classifications';
+  if (classifications.length > 0 && selectedIds.length === classifications.length) return 'All classifications';
   if (selectedIds.length === 1) {
-    return CLASSIFICATIONS.find((classification) => classification.id === selectedIds[0])?.name ?? '1 selected';
+    return classifications.find((classification) => classification.id === selectedIds[0])?.name ?? '1 selected';
   }
   return `${selectedIds.length} selected`;
 }

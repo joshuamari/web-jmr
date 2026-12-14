@@ -1,4 +1,4 @@
-import type { BuiltReport, RequestColumn } from './reportCalculations';
+import { isRecorded, type BuiltReport, type RequestColumn } from './reportCalculations';
 
 /**
  * Shared project columns for the combined pivot table.
@@ -15,8 +15,9 @@ export function buildPivotView(report: BuiltReport): PivotView {
   const applicable = new Set<string>();
   report.groups.forEach((group) => {
     report.projects.forEach((project) => {
-      const cell = group.totals.regularByProject.get(project.id);
-      if (cell && cell.status !== 'missing') applicable.add(project.id);
+      const regular = group.totals.regularByProject.get(project.id);
+      const overtime = group.totals.overtimeByProject.get(project.id);
+      if (isRecorded(regular) || isRecorded(overtime)) applicable.add(project.id);
     });
   });
 

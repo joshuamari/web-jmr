@@ -133,31 +133,15 @@ function summarySheet(
   grand: AggregateRow,
   totalLabel: string,
 ): BuiltSheet {
+  const classColumns = report.requestColumns.flatMap((band) => band.classifications);
   const rows = [titleRow()];
   rows.push(row([
-    textCell('Group', 'corner', undefined, 1),
-    ...report.requestColumns.map((band) => textCell(
-      band.requestType.name,
-      'request',
-      Math.max(band.classifications.length - 1, 0),
-    )),
-    textCell('Total Regular MH', 'totalHead', undefined, 1),
-    textCell('Total OT', 'totalHead', undefined, 1),
-    textCell('Total MH', 'totalHead', undefined, 1),
+    textCell('Group', 'corner'),
+    ...classColumns.map((column) => textCell(column.classification.name, 'classHead')),
+    textCell('Total Regular MH', 'totalHead'),
+    textCell('Total OT', 'totalHead'),
+    textCell('Total MH', 'totalHead'),
   ], 22));
-  const classCells = report.requestColumns.flatMap((band) => band.classifications.map((column) => (
-    textCell(column.classification.name, 'classHead')
-  )));
-  if (classCells.length > 0) {
-    classCells[0] = textCell(
-      report.requestColumns[0].classifications[0].classification.name,
-      'classHead',
-      undefined,
-      undefined,
-      2,
-    );
-  }
-  if (classCells.length > 0) rows.push(row(classCells, 22));
   groups.forEach((group) => {
     rows.push(row([
       textCell(group.group.name, 'text'),
@@ -174,10 +158,8 @@ function summarySheet(
     hoursCell(grand.overtimeHours, 'totalNum'),
     hoursCell(grand.totalHours, 'totalNum'),
   ]));
-  const classColumns = report.requestColumns.flatMap((band) => band.classifications);
   const widths = [210, ...classColumns.map(() => 120), 96, 84, 90];
-  const headerRows = classCells.length > 0 ? 2 : 1;
-  return { rows, widths, freezeRows: 1 + headerRows, freezeColumns: 1 };
+  return { rows, widths, freezeRows: 2, freezeColumns: 1 };
 }
 
 function groupDetailSheet(group: GroupReportRow, view: GroupDetailView): BuiltSheet {
@@ -223,29 +205,23 @@ function detailHeaderRows(view: GroupDetailView): string[] {
   }
   const rows = [
     row([
-      textCell('Emp No.', 'corner', undefined, 2),
-      textCell('Employee', 'corner', undefined, 2),
-      ...view.requestColumns.map((band) => textCell(band.requestType.name, 'request', Math.max(band.columnCount - 1, 0))),
-      textCell('Total Regular MH', 'totalHead', undefined, 2),
-      textCell('Total OT', 'totalHead', undefined, 2),
-      textCell('Total MH', 'totalHead', undefined, 2),
+      textCell('Emp No.', 'corner', undefined, 1),
+      textCell('Employee', 'corner', undefined, 1),
+      ...view.requestColumns.flatMap((band) => band.classifications.map((column) => (
+        textCell(column.classification.name, 'classHead', column.projects.length)
+      ))),
+      textCell('Total Regular MH', 'totalHead', undefined, 1),
+      textCell('Total OT', 'totalHead', undefined, 1),
+      textCell('Total MH', 'totalHead', undefined, 1),
     ], 20),
   ];
-  const classCells: string[] = [];
-  view.requestColumns.forEach((band, bandIndex) => {
-    band.classifications.forEach((column, columnIndex) => {
-      const span = column.projects.length + 1;
-      const index = bandIndex === 0 && columnIndex === 0 ? 3 : undefined;
-      classCells.push(textCell(column.classification.name, 'classHead', span - 1, undefined, index));
-    });
-  });
-  rows.push(row(classCells, 20));
   const projectCells: string[] = [];
   view.requestColumns.forEach((band, bandIndex) => {
     band.classifications.forEach((column, columnIndex) => {
       column.projects.forEach((project, projectIndex) => {
         const index = bandIndex === 0 && columnIndex === 0 && projectIndex === 0 ? 3 : undefined;
-        projectCells.push(textCell(`${project.jrd}\n${project.name}`, 'projectHead', undefined, undefined, index));
+        const label = project.jrd ? `${project.jrd}\n${project.name}` : project.name;
+        projectCells.push(textCell(label, 'projectHead', undefined, undefined, index));
       });
       const subtotalIndex = column.projects.length === 0 && bandIndex === 0 && columnIndex === 0 ? 3 : undefined;
       projectCells.push(textCell('Subtotal', 'classHead', undefined, undefined, subtotalIndex));
@@ -279,10 +255,10 @@ function detailNumbers(
   columns.forEach((band) => {
     band.classifications.forEach((column) => {
       column.projects.forEach((project) => {
-        cells.push(hoursCell(totals.regularByProject.get(project.id) ?? { status: 'missing' }, projectStyle));
+        cells.push(hoursCell(totals.hoursByProject.get(project.id) ?? { status: 'missing' }, projectStyle));
       });
       cells.push(hoursCell(
-        totals.regularByClassification.get(column.classification.id) ?? { status: 'missing' },
+        totals.hoursByClassification.get(column.classification.id) ?? { status: 'missing' },
         totalStyle,
       ));
     });
@@ -307,7 +283,7 @@ function detailWidths(view: GroupDetailView): number[] {
 
 function classificationNumbers(totals: AggregateRow, report: BuiltReport, style: string): string[] {
   return report.requestColumns.flatMap((band) => band.classifications.map((column) => (
-    hoursCell(totals.regularByClassification.get(column.classification.id) ?? { status: 'missing' }, style)
+    hoursCell(totals.hoursByClassification.get(column.classification.id) ?? { status: 'missing' }, style)
   )));
 }
 
@@ -331,22 +307,37 @@ function sumEmployeeAggregates(groups: GroupReportRow[], report: BuiltReport): A
     });
   });
   const regularByProject = new Map<string, HoursCell>();
+  const overtimeByProject = new Map<string, HoursCell>();
+  const hoursByProject = new Map<string, HoursCell>();
   report.projects.forEach((project) => {
     regularByProject.set(project.id, sumHoursCells(rows.map((rowItem) => (
       rowItem.regularByProject.get(project.id) ?? { status: 'missing' }
     ))));
+    overtimeByProject.set(project.id, sumHoursCells(rows.map((rowItem) => (
+      rowItem.overtimeByProject.get(project.id) ?? { status: 'missing' }
+    ))));
+    hoursByProject.set(project.id, sumHoursCells(rows.map((rowItem) => (
+      rowItem.hoursByProject.get(project.id) ?? { status: 'missing' }
+    ))));
   });
   const regularByClassification = new Map<string, HoursCell>();
+  const hoursByClassification = new Map<string, HoursCell>();
   report.classifications.forEach((classification) => {
     regularByClassification.set(classification.id, sumHoursCells(rows.map((rowItem) => (
       rowItem.regularByClassification.get(classification.id) ?? { status: 'missing' }
+    ))));
+    hoursByClassification.set(classification.id, sumHoursCells(rows.map((rowItem) => (
+      rowItem.hoursByClassification.get(classification.id) ?? { status: 'missing' }
     ))));
   });
   const regularHours = sumHoursCells(rows.map((rowItem) => rowItem.regularHours));
   const overtimeHours = sumHoursCells(rows.map((rowItem) => rowItem.overtimeHours));
   return {
     regularByProject,
+    overtimeByProject,
+    hoursByProject,
     regularByClassification,
+    hoursByClassification,
     regularHours,
     overtimeHours,
     totalHours: sumHoursCells(rows.map((rowItem) => rowItem.totalHours)),

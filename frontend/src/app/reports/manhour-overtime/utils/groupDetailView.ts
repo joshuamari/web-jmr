@@ -1,4 +1,4 @@
-import type { BuiltReport, GroupReportRow, RequestColumn } from './reportCalculations';
+import { isRecorded, type BuiltReport, type GroupReportRow, type RequestColumn } from './reportCalculations';
 import { hoursOf } from './formatHours';
 
 /**
@@ -18,8 +18,9 @@ export type GroupDetailView = {
 export function buildGroupDetailView(group: GroupReportRow, report: BuiltReport): GroupDetailView {
   const applicable = new Set<string>();
   report.projects.forEach((project) => {
-    const cell = group.totals.regularByProject.get(project.id);
-    if (cell && cell.status !== 'missing') applicable.add(project.id);
+    const regular = group.totals.regularByProject.get(project.id);
+    const overtime = group.totals.overtimeByProject.get(project.id);
+    if (isRecorded(regular) || isRecorded(overtime)) applicable.add(project.id);
   });
 
   const requestColumns: RequestColumn[] = [];

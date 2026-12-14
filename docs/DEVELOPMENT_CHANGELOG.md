@@ -32,23 +32,24 @@ The new UI is mounted at `/web-jmr` so it can ship beside the current Web JMR at
 
 ## Manhour Category Report
 
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-11
 
 **Module:** Reports
 
 **Requested by:** Fujita-san, through Ernesto Veloso
 
-**Purpose:** Give KHI management reporting on man-hours and overtime, and help identify which BUs are busy or may have capacity to provide additional manpower.
+**Purpose:** Give KHI management reporting on man-hours and overtime, and help identify which groups are busy or may have capacity to provide additional manpower.
 
 ### Added
 
-- Group Man-hour Summary by request type and classification, including overtime and total man-hours.
+- Group Man-hour Summary by classification, including overtime and total man-hours. The classifications are KHI Direct, KHI Indirect, and KDT Indirect.
 - Pivot Table (one table) and By Group (separated, independently collapsible tables), with dynamic project columns.
 - Employee-level contributions, classification subtotals, and group totals. The unfiltered overall total is labeled Overall KDT Total.
 - Month and year picker, multiple-group selection, and classification and project filters.
 - Configurable Excel export: summary, detail, or both; one or more groups; a worksheet per group or one combined detail sheet.
 - Print of the summary. The detailed breakdown is left to Excel.
 - Responsive layout. Employee columns stay fixed while project columns scroll; the pivot also keeps the group column fixed.
+- Live month payload from `webjmrdb.dailyreport` and `projectstable`, with employee names from `kdtphdb.emp_prof`.
 
 ### Improved
 
@@ -56,18 +57,12 @@ The new UI is mounted at `/web-jmr` so it can ship beside the current Web JMR at
 
 ### Developer Notes
 
-- Frontend report: `frontend/src/app/reports/manhour-overtime/`. The Reports index is `frontend/src/app/reports/`.
-- `data/loadReport.ts` is the data entry point and currently returns mock data from `data/mockData.ts`. Tables share `utils/reportCalculations.ts`.
+- Frontend report: `frontend/src/app/reports/manhour-overtime/`. The API is `GET /api/reports/manhour-overtime?month=YYYY-MM`, behind the same sign-in cookie as the other APIs. `data/loadReport.ts` loads that payload. Tables share `utils/reportCalculations.ts`.
+- Category: `fldDirect` 0 is KDT Indirect. When `fldDirect` is 1, `fldKHIIndirect` 1 is KHI Indirect and any other value is KHI Direct. No projects are marked KHI Indirect yet, so that column stays at zero until they are.
+- Hours belong to `projectstable.fldGroup`. Management, KDT Internal Activities, Training, Development, Analysis & IT, and Business Trip & Other have no project group, so those hours use `dailyreport.fldGroup`. The same employee can appear under more than one group. The grand total adds those rows separately.
+- `fldDuration` is minutes. Each employee-project total is stored as hours rounded to two decimals. `fldMHType` 0 is regular and 1 is overtime, both per project. Classification columns and project cells show regular plus overtime. Total Regular MH and Total OT stay separate, and Total MH is their sum. Group, classification, and project filters change both. Leave (`fldMHType` 2) is excluded.
+- The column code is `fldOrder` and the name is `fldProject`. A separated group table shows a project only when that group has a recorded value or a recorded zero, including overtime-only projects. A missing entry stays blank.
 - Excel is browser-generated SpreadsheetML saved as `.xls`, not an `.xlsx` package. Collapsed groups are still included because export uses calculated values.
-- Temporary overtime assumption, not a confirmed business rule: regular project hours and overtime do not overlap. Overtime is one amount per employee per month, not per project or classification. Total man-hours are regular plus overtime. Project and classification filters change regular hours only.
-- The screen rolls hours up by group. It does not label a group as a BU. Overall KDT Total is used only when group, classification, and project filters are all open.
-- The mock catalog stands in for the requested grouping: KHI Request (KHI Direct, KHI Indirect) and KDT Request (KHI Indirect / Idling Work, including Training and Development; KDT Indirect, including KDT Activity, Training, and GOW). Sample projects and hours are not production data.
-- A separated group table shows a project only when that group has a recorded value or a recorded zero. A missing entry stays blank.
-- Months outside the mock series return an empty payload.
-- There are no automated tests for this report.
-
-### Pending Integration
-
-- Replace the mock payload with the backend response for the selected month: actual groups and employees, project classification mapping, and which reporting periods exist.
-- Confirm production rules for regular-hour aggregation and for overtime scope (employee, BU, and/or project), including whether recorded project hours already include overtime.
-- Validate those rules against the temporary overtime assumption above.
+- The screen uses a calendar month. It does not use the old man-hour report's half-month cutoff, location split, or borrowed-employee rules.
+- Overall KDT Total is used only when group, classification, and project filters are all open.
+- Category and group rules are covered by `backend/tests/Unit/ManhourCategoryRulesTest.php`. The database query itself has no automated test.
