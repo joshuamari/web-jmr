@@ -42,6 +42,8 @@ export type AggregateRow = {
   /** Regular plus overtime for one project. Shown in the category columns. */
   hoursByProject: Map<string, HoursCell>;
   regularByClassification: Map<string, HoursCell>;
+  /** Overtime for one classification, summed from that classification's projects. */
+  overtimeByClassification: Map<string, HoursCell>;
   /** Regular plus overtime for one classification. */
   hoursByClassification: Map<string, HoursCell>;
   regularHours: HoursCell;
@@ -164,18 +166,26 @@ export function buildReport(payload: ManhourReportPayload, filters: ReportFilter
       hoursByProject.set(project.id, addRegularAndOt(regular, overtime));
     });
     const regularByClassification = new Map<string, HoursCell>();
+    const overtimeByClassification = new Map<string, HoursCell>();
     const hoursByClassification = new Map<string, HoursCell>();
     classifications.forEach((classification) => {
       const classProjects = visibleProjects.filter((project) => project.classificationId === classification.id);
+      const empty = classProjects.length === 0;
       regularByClassification.set(
         classification.id,
-        classProjects.length === 0
+        empty
           ? { status: 'zero' }
           : sumCells(classProjects.map((project) => regularByProject.get(project.id) ?? { status: 'missing' })),
       );
+      overtimeByClassification.set(
+        classification.id,
+        empty
+          ? { status: 'zero' }
+          : sumCells(classProjects.map((project) => overtimeByProject.get(project.id) ?? { status: 'missing' })),
+      );
       hoursByClassification.set(
         classification.id,
-        classProjects.length === 0
+        empty
           ? { status: 'zero' }
           : sumCells(classProjects.map((project) => hoursByProject.get(project.id) ?? { status: 'missing' })),
       );
@@ -191,6 +201,7 @@ export function buildReport(payload: ManhourReportPayload, filters: ReportFilter
       overtimeByProject,
       hoursByProject,
       regularByClassification,
+      overtimeByClassification,
       hoursByClassification,
       regularHours,
       overtimeHours,
@@ -282,6 +293,35 @@ export function findReconciliationIssues(report: BuiltReport): string[] {
         fromProjects,
         `${group.group.id} ${classification.id}`,
       );
+      const overtimeFromProjects = roundHours(classProjects.reduce(
+        (sum, project) => sum + hoursOf(group.totals.overtimeByProject.get(project.id) ?? { status: 'missing' }),
+        0,
+      ));
+      check(
+        group.totals.overtimeByClassification.get(classification.id) ?? { status: 'missing' },
+        overtimeFromProjects,
+        `${group.group.id} ${classification.id} overtime`,
+      );
+      const categoryTotal = roundHours(
+        hoursOf(group.totals.regularByClassification.get(classification.id) ?? { status: 'missing' })
+        + hoursOf(group.totals.overtimeByClassification.get(classification.id) ?? { status: 'missing' }),
+      );
+      check(
+        group.totals.hoursByClassification.get(classification.id) ?? { status: 'missing' },
+        categoryTotal,
+        `${group.group.id} ${classification.id} category total`,
+      );
+    });
+    report.projects.forEach((project) => {
+      const projectTotal = roundHours(
+        hoursOf(group.totals.regularByProject.get(project.id) ?? { status: 'missing' })
+        + hoursOf(group.totals.overtimeByProject.get(project.id) ?? { status: 'missing' }),
+      );
+      check(
+        group.totals.hoursByProject.get(project.id) ?? { status: 'missing' },
+        projectTotal,
+        `${group.group.id} ${project.id} total`,
+      );
     });
     const regularFromClass = roundHours(report.classifications.reduce(
       (sum, classification) => sum + hoursOf(group.totals.regularByClassification.get(classification.id) ?? { status: 'missing' }),
@@ -311,6 +351,24 @@ export function findReconciliationIssues(report: BuiltReport): string[] {
       0,
     ));
     check(report.grand.regularByClassification.get(classification.id) ?? { status: 'missing' }, fromGroups, `grand ${classification.id}`);
+    const overtimeFromGroups = roundHours(report.groups.reduce(
+      (sum, group) => sum + hoursOf(group.totals.overtimeByClassification.get(classification.id) ?? { status: 'missing' }),
+      0,
+    ));
+    check(
+      report.grand.overtimeByClassification.get(classification.id) ?? { status: 'missing' },
+      overtimeFromGroups,
+      `grand ${classification.id} overtime`,
+    );
+    const categoryTotal = roundHours(
+      hoursOf(report.grand.regularByClassification.get(classification.id) ?? { status: 'missing' })
+      + hoursOf(report.grand.overtimeByClassification.get(classification.id) ?? { status: 'missing' }),
+    );
+    check(
+      report.grand.hoursByClassification.get(classification.id) ?? { status: 'missing' },
+      categoryTotal,
+      `grand ${classification.id} category total`,
+    );
   });
 
   if (Math.abs(report.summary.regularHours - hoursOf(report.grand.regularHours)) > 0.001) {

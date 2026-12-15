@@ -3,10 +3,19 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { GroupDetailSection } from './GroupDetailSection';
+import { OtBreakdownSwitch } from './OtBreakdownSwitch';
 import type { BuiltReport } from '../utils/reportCalculations';
 import styles from '../report.module.css';
 
-export function GroupDetailTables({ report }: { report: BuiltReport }) {
+export function GroupDetailTables({
+  report,
+  showOtBreakdown,
+  onShowOtBreakdown,
+}: {
+  report: BuiltReport;
+  showOtBreakdown: boolean;
+  onShowOtBreakdown: (show: boolean) => void;
+}) {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
 
   function toggle(groupId: string) {
@@ -31,9 +40,12 @@ export function GroupDetailTables({ report }: { report: BuiltReport }) {
       <div className={styles.detailPanel}>
         <div className={styles.sectionHead}>
           <h2 id="group-detail-tables-heading">Group Detail Tables</h2>
-          <div className={`${styles.toolButtons} ${styles.noPrint}`}>
-            <Button type="button" variant="secondary" size="pill" onClick={expandAll}>Expand All</Button>
-            <Button type="button" variant="secondary" size="pill" onClick={collapseAll}>Collapse All</Button>
+          <div className={`${styles.detailTools} ${styles.noPrint}`}>
+            <OtBreakdownSwitch checked={showOtBreakdown} onCheckedChange={onShowOtBreakdown} />
+            <div className={styles.toolButtons}>
+              <Button type="button" variant="secondary" size="pill" onClick={expandAll}>Expand All</Button>
+              <Button type="button" variant="secondary" size="pill" onClick={collapseAll}>Collapse All</Button>
+            </div>
           </div>
         </div>
         <div className={styles.groupList}>
@@ -43,6 +55,7 @@ export function GroupDetailTables({ report }: { report: BuiltReport }) {
               group={group}
               report={report}
               expanded={expandedIds.has(group.group.id)}
+              showOtBreakdown={showOtBreakdown}
               onToggle={() => toggle(group.group.id)}
             />
           ))}

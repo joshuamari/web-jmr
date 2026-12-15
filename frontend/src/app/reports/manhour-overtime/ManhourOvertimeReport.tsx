@@ -8,11 +8,14 @@ import { loadManhourReport, ReportLoadError } from './data/loadReport';
 import type { Classification, Group, ManhourReportPayload } from './data/types';
 import { ExportReportModal } from './components/ExportReportModal';
 import { GroupDetailTables } from './components/GroupDetailTables';
+import { OtBreakdownSwitch } from './components/OtBreakdownSwitch';
 import { PivotTable } from './components/PivotTable';
 import { GroupSummaryTable } from './components/GroupSummaryTable';
+import { ReportCharts } from './components/ReportCharts';
 import { ReportEmptyState } from './components/ReportEmptyState';
 import { ReportFilters } from './components/ReportFilters';
 import { ReportSummaryCards } from './components/ReportSummaryCards';
+import { type ChartMode } from './utils/chartData';
 import { buildReport } from './utils/reportCalculations';
 import styles from './report.module.css';
 
@@ -27,7 +30,10 @@ export function ManhourOvertimeReport() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [chartMode, setChartMode] = useState<ChartMode>('percent');
   const [detailView, setDetailView] = useState<DetailView>('group');
+  const [showSummaryOTBreakdown, setShowSummaryOTBreakdown] = useState(false);
+  const [showDetailOTBreakdown, setShowDetailOTBreakdown] = useState(false);
 
   useEffect(() => {
     document.body.classList.add('manhour-report-page');
@@ -209,7 +215,17 @@ export function ManhourOvertimeReport() {
               <p className={styles.inlineNote}>No regular man-hours are recorded for this selection. Group rows stay visible.</p>
             ) : null}
 
-            {showSummary ? <GroupSummaryTable report={report} /> : null}
+            {showSummary ? (
+              <ReportCharts report={report} monthLabel={monthLabel} mode={chartMode} onModeChange={setChartMode} />
+            ) : null}
+
+            {showSummary ? (
+              <GroupSummaryTable
+                report={report}
+                showOtBreakdown={showSummaryOTBreakdown}
+                onShowOtBreakdown={setShowSummaryOTBreakdown}
+              />
+            ) : null}
 
             {showDetail ? (
               <p className={styles.printOnly}>
@@ -246,8 +262,19 @@ export function ManhourOvertimeReport() {
                       Group, Employee No. and Employee stay fixed while project columns scroll.
                     </p>
                   ) : null}
+                  {detailView === 'pivot' ? (
+                    <OtBreakdownSwitch checked={showDetailOTBreakdown} onCheckedChange={setShowDetailOTBreakdown} />
+                  ) : null}
                 </div>
-                {detailView === 'pivot' ? <PivotTable report={report} /> : <GroupDetailTables report={report} />}
+                {detailView === 'pivot'
+                  ? <PivotTable report={report} showOtBreakdown={showDetailOTBreakdown} />
+                  : (
+                    <GroupDetailTables
+                      report={report}
+                      showOtBreakdown={showDetailOTBreakdown}
+                      onShowOtBreakdown={setShowDetailOTBreakdown}
+                    />
+                  )}
               </div>
             ) : null}
 
@@ -274,6 +301,9 @@ export function ManhourOvertimeReport() {
             classificationLabel,
             projectQuery,
           }}
+          chartMode={chartMode}
+          showSummaryOTBreakdown={showSummaryOTBreakdown}
+          showDetailOTBreakdown={showDetailOTBreakdown}
           onClose={() => setExportOpen(false)}
         />
       ) : null}

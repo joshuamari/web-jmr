@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatCount } from '../utils/formatHours';
+import type { ChartMode } from '../utils/chartData';
+import { ChartExportError, renderManhourChartImages } from '../utils/exportChartImages';
 import {
   countExportWorksheets,
   downloadConfiguredWorkbook,
@@ -19,19 +21,27 @@ import styles from '../report.module.css';
 export function ExportReportModal({
   report,
   context,
+  chartMode,
+  showSummaryOTBreakdown,
+  showDetailOTBreakdown,
   onClose,
 }: {
   report: BuiltReport;
   context: WorkbookContext;
+  chartMode: ChartMode;
+  showSummaryOTBreakdown: boolean;
+  showDetailOTBreakdown: boolean;
   onClose: () => void;
 }) {
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const exportingRef = useRef(false);
+  const aliveRef = useRef(true);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const [includeSummary, setIncludeSummary] = useState(true);
+  const [includeCharts, setIncludeCharts] = useState(true);
   const [includeDetails, setIncludeDetails] = useState(false);
   const [layout, setLayout] = useState<DetailLayout>('separate');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(
@@ -56,6 +66,13 @@ export function ExportReportModal({
   useEffect(() => {
     exportingRef.current = exporting;
   }, [exporting]);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -113,24 +130,51 @@ export function ExportReportModal({
     setError(null);
   }
 
+  function toggleSummary() {
+    setIncludeSummary((current) => {
+      const next = !current;
+      setIncludeCharts(next);
+      return next;
+    });
+    setError(null);
+  }
+
   function confirmExport() {
-    if (!canExport) return;
+    if (!canExport || exportingRef.current) return;
+    const chartsRequested = includeSummary && includeCharts;
+    const selectedGroupIds = groupIds.filter((id) => selectedIds.has(id));
+    exportingRef.current = true;
     setExporting(true);
     setError(null);
     window.setTimeout(() => {
-      try {
-        downloadConfiguredWorkbook(report, context, {
-          includeSummary,
-          includeDetails,
-          groupIds: groupIds.filter((id) => selectedIds.has(id)),
-          layout,
-        });
-        onClose();
-      } catch {
-        setExporting(false);
-        setError('The Excel file could not be created in the browser.');
-      }
+      void runExport(chartsRequested, selectedGroupIds, chartMode);
     }, 40);
+  }
+
+  async function runExport(chartsRequested: boolean, selectedGroupIds: string[], mode: ChartMode) {
+    try {
+      const chartImages = chartsRequested
+        ? await renderManhourChartImages(report, selectedGroupIds, mode, context.monthLabel)
+        : undefined;
+      downloadConfiguredWorkbook(report, context, {
+        includeSummary,
+        includeCharts: chartsRequested,
+        includeDetails,
+        groupIds: selectedGroupIds,
+        layout,
+        chartImages,
+        showSummaryOTBreakdown,
+        showDetailOTBreakdown,
+      });
+      if (aliveRef.current) onClose();
+    } catch (error) {
+      if (!aliveRef.current) return;
+      exportingRef.current = false;
+      setExporting(false);
+      setError(error instanceof ChartExportError
+        ? 'The chart images could not be created. Uncheck Include Charts to export without charts, or try again.'
+        : 'The Excel file could not be created in the browser.');
+    }
   }
 
   const filterParts = [
@@ -169,14 +213,26 @@ export function ExportReportModal({
               <label className={includeSummary ? styles.exportChoiceOn : styles.exportChoice}>
                 <Checkbox
                   checked={includeSummary}
-                  onCheckedChange={() => {
-                    setIncludeSummary((current) => !current);
-                    setError(null);
-                  }}
+                  onCheckedChange={toggleSummary}
                 />
                 <span>
                   <span className={styles.exportChoiceTitle}>Group Man-hour Summary</span>
                   <span className={styles.exportChoiceText}>Classification totals and overtime per group.</span>
+                </span>
+              </label>
+              <label className={`${styles.exportChoice} ${styles.exportSubChoice} ${!includeSummary ? styles.exportChoiceDisabled : includeCharts ? styles.exportChoiceOn : ''}`}>
+                <Checkbox
+                  checked={includeSummary && includeCharts}
+                  disabled={!includeSummary}
+                  onCheckedChange={() => {
+                    if (!includeSummary) return;
+                    setIncludeCharts((current) => !current);
+                    setError(null);
+                  }}
+                />
+                <span>
+                  <span className={styles.exportChoiceTitle}>Include Charts</span>
+                  <span className={styles.exportChoiceText}>Add the group and category charts to the summary worksheet.</span>
                 </span>
               </label>
               <label className={includeDetails ? styles.exportChoiceOn : styles.exportChoice}>
@@ -262,6 +318,7 @@ export function ExportReportModal({
               {formatCount(selectedCount)} {selectedCount === 1 ? 'group' : 'groups'}
               {' · '}
               {formatCount(worksheetCount)} {worksheetCount === 1 ? 'worksheet' : 'worksheets'}
+              {includeSummary && includeCharts ? ' · Charts included' : ''}
             </p>
           </div>
           {error ? <p className={styles.inlineError} role="alert">{error}</p> : null}

@@ -12,11 +12,13 @@ export function GroupDetailSection({
   group,
   report,
   expanded,
+  showOtBreakdown,
   onToggle,
 }: {
   group: GroupReportRow;
   report: BuiltReport;
   expanded: boolean;
+  showOtBreakdown: boolean;
   onToggle: () => void;
 }) {
   const view = useMemo(() => buildGroupDetailView(group, report), [group, report]);
@@ -48,7 +50,7 @@ export function GroupDetailSection({
       </button>
       {expanded ? (
         <div id={panelId}>
-          <GroupDetailTable group={group} view={view} />
+          <GroupDetailTable group={group} view={view} showOtBreakdown={showOtBreakdown} />
         </div>
       ) : null}
     </section>

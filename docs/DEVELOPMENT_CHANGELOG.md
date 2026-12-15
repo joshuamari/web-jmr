@@ -34,7 +34,7 @@ The new UI is mounted at `/web-jmr` so it can ship beside the current Web JMR at
 
 ## Manhour Category Report
 
-**Last updated:** 2026-12-14
+**Last updated:** 2026-12-15
 
 **Module:** Reports
 
@@ -45,6 +45,8 @@ The new UI is mounted at `/web-jmr` so it can ship beside the current Web JMR at
 ### Added
 
 - Group Man-hour Summary by classification, including overtime and total man-hours. The classifications are KHI Direct, KHI Indirect, and KDT Indirect.
+- Added category percentage columns and optional overtime breakdown across report tables and XLSX exports. The summary table and the detail tables each have their own overtime breakdown switch. Detail tables show each project's man-hours and, when requested, that project's overtime, with a category percentage and no category subtotal.
+- Added interactive group man-hour and category distribution charts, with optional chart inclusion in XLSX exports.
 - Pivot Table (one table) and By Group (separated, independently collapsible tables), with dynamic project columns.
 - Employee-level contributions, classification subtotals, and group totals. The unfiltered overall total is labeled Overall KDT Total.
 - Month and year picker, multiple-group selection, and classification and project filters.
@@ -61,6 +63,7 @@ The new UI is mounted at `/web-jmr` so it can ship beside the current Web JMR at
 ### Fixed
 
 - Excel export downloads a real `.xlsx` workbook. Excel no longer warns that the file format and the `.xls` extension do not match.
+- Very small positive category man-hours stay visible on the donut, including exported chart images. Legends show the actual hours and a two-decimal percentage. The underlying hours and percentages are unchanged.
 
 ### Developer Notes
 
@@ -68,9 +71,9 @@ The new UI is mounted at `/web-jmr` so it can ship beside the current Web JMR at
 - Assigned groups come from `kdtphdb_new.employee_group` and `group_list.abbreviation`, the same source as the other Web JMR reports. The API omits every other group from the payload.
 - Category: `fldDirect` 0 is KDT Indirect. When `fldDirect` is 1, `fldKHIIndirect` 1 is KHI Indirect and any other value is KHI Direct. No projects are marked KHI Indirect yet, so that column stays at zero until they are.
 - Hours belong to `projectstable.fldGroup`. Management, KDT Internal Activities, Training, Development, Analysis & IT, and Business Trip & Other have no project group, so those hours use `dailyreport.fldGroup`. The same employee can appear under more than one group. The grand total adds those rows separately.
-- `fldDuration` is minutes. Each employee-project total is stored as hours rounded to two decimals. `fldMHType` 0 is regular and 1 is overtime, both per project. Classification columns and project cells show regular plus overtime. Total Regular MH and Total OT stay separate, and Total MH is their sum. Group, classification, and project filters change both. Leave (`fldMHType` 2) is excluded.
+- `fldDuration` is minutes. Each employee-project total is stored as hours rounded to two decimals. `fldMHType` 0 is regular and 1 is overtime, both per project. Classification columns and project cells show regular plus overtime. Total Regular MH and Total OT stay separate, and Total MH is their sum. Group, classification, and project filters change both. Leave (`fldMHType` 2) is excluded. Category percentage is that category's man-hours divided by the sum of the category man-hours. Show OT Breakdown separates the recorded regular hours and overtime for each project and category. It does not estimate overtime.
 - The column code is `fldOrder` and the name is `fldProject`. A separated group table shows a project only when that group has a recorded value or a recorded zero, including overtime-only projects. A missing entry stays blank.
-- Excel export is a browser-generated `.xlsx` workbook. Collapsed groups are still included because export uses calculated values.
+- Excel export is a browser-generated `.xlsx` workbook. Collapsed groups are still included because export uses calculated values. Chart images are PNGs of the groups chosen in the export dialog, embedded above the summary table. Category colors live in `utils/chartData.ts`. The charts use the classification columns, which already include overtime.
 - The screen uses a calendar month. It does not use the old man-hour report's half-month cutoff, location split, or borrowed-employee rules.
 - Overall KDT Total is used only when the user has all-group access and the group, classification, and project filters are all open.
 - Category rules are covered by `backend/tests/Unit/ManhourCategoryRulesTest.php`. Group scope is covered by `backend/tests/Unit/ManhourReportAccessTest.php`. The database query itself has no automated test.
